@@ -1,0 +1,95 @@
+# Only the public MiniKV source tree and essential project files are eligible.
+# The repository root is this directory, not D:/Work/KV or its private/ sibling.
+/*
+!/.gitignore
+!/CMakeLists.txt
+!/README.md
+!/bench/
+!/include/
+!/scripts/
+!/src/
+!/tests/
+!/tools/
+
+# Prerequisites
+*.d
+
+# Compiled object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled headers
+*.gch
+*.pch
+
+# Linker and debugger files
+*.ilk
+*.pdb
+
+# Compiled dynamic libraries
+*.so
+*.dylib
+*.dll
+*.so.*
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Build directories
+/build/
+/Build/
+/build-*/
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+install_manifest.txt
+compile_commands.json
+
+# Temporary files and local tooling
+*.tmp
+*.log
+*.bak
+*.swp
+*.dwo
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.p12
+*.key
+.env
+.env.*
+.DS_Store
+Thumbs.db
+vcpkg_installed/
+Testing/
+/.cache/
+/.agents/
+/.codex/
+
+# Local databases, test outputs, and generated build trees stay local.
+/data/
+/testdata/
+**/build/
+**/build-*/
+**/CMakeFiles/
+**/Testing/
+
+course/
