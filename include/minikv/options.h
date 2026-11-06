@@ -20,6 +20,14 @@ struct Options {
   // 写 WAL 后是否立刻 fsync。true 更安全，false 吞吐更高。
   bool sync = true;
 
+  // Optional V1 group commit. Disabled by default until workload-specific
+  // latency and throughput measurements establish suitable settings.
+  bool enable_group_commit = false;
+  size_t group_commit_max_writers = 8;
+  size_t group_commit_max_bytes = 64 * 1024;
+  // Zero avoids an unmeasured latency tax; queued Writers can still group.
+  size_t group_commit_wait_us = 0;
+
   // 若目录不存在则创建。
   bool create_if_missing = true;
 

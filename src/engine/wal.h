@@ -33,9 +33,15 @@ class WalReader {
   // 截断的尾记录被忽略；中间损坏则返回 Corruption。
   bool ReadRecord(Slice* record, std::string* scratch, Status* status);
 
+  // 已通过长度、CRC 校验的物理记录末尾偏移。仅在 EOF 且 status OK 时用于续写修复。
+  uint64_t complete_offset() const { return complete_offset_; }
+  bool truncated_tail() const { return truncated_tail_; }
+
  private:
   std::unique_ptr<SequentialFile> file_;
   bool eof_ = false;
+  uint64_t complete_offset_ = 0;
+  bool truncated_tail_ = false;
 };
 
 }  // namespace minikv

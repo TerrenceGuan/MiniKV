@@ -90,6 +90,17 @@ if(MINIKV_BUILD_TOOLS)
   target_include_directories(minikv_cluster_bench PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(minikv_wal_recovery_scale_bench bench/wal_recovery_scale_bench.cpp)
+    target_link_libraries(minikv_wal_recovery_scale_bench PRIVATE minikv)
+    target_link_options(minikv_wal_recovery_scale_bench PRIVATE -Wl,--wrap=fsync)
+    add_executable(minikv_group_commit_bench bench/group_commit_bench.cpp)
+    target_link_libraries(minikv_group_commit_bench PRIVATE minikv)
+    target_include_directories(minikv_group_commit_bench PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_options(minikv_group_commit_bench PRIVATE -Wl,--wrap=fsync)
+  endif()
 endif()
 
 if(MINIKV_BUILD_TESTS)
@@ -108,6 +119,30 @@ if(MINIKV_BUILD_TESTS)
   minikv_add_test(test_skiplist tests/engine/test_skiplist.cpp)
   minikv_add_test(test_memtable tests/engine/test_memtable.cpp)
   minikv_add_test(test_wal tests/engine/test_wal.cpp)
+  minikv_add_test(test_wal_boundaries tests/engine/test_wal_boundaries.cpp)
+  minikv_add_test(test_wal_io_failures tests/engine/test_wal_io_failures.cpp)
+  minikv_add_test(test_wal_rotation_boundaries tests/engine/test_wal_rotation_boundaries.cpp)
+  minikv_add_test(test_wal_tail_continue tests/engine/test_wal_tail_continue.cpp)
+  minikv_add_test(test_manifest_commit_outcomes tests/engine/test_manifest_commit_outcomes.cpp)
+  minikv_add_test(test_write_batch_validation tests/engine/test_write_batch_validation.cpp)
+  minikv_add_test(test_wal_sequence_recovery tests/engine/test_wal_sequence_recovery.cpp)
+  minikv_add_test(test_wal_missing_current tests/engine/test_wal_missing_current.cpp)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    minikv_add_test(test_wal_db_io_failures tests/engine/test_wal_db_io_failures.cpp)
+    target_link_options(test_wal_db_io_failures PRIVATE
+      -Wl,--wrap=write -Wl,--wrap=fsync)
+    minikv_add_test(test_group_commit tests/engine/test_group_commit.cpp)
+    target_link_options(test_group_commit PRIVATE
+      -Wl,--wrap=fsync -Wl,--wrap=write)
+    minikv_add_test(test_manifest_indeterminate_flush
+      tests/engine/test_manifest_indeterminate_flush.cpp)
+    target_link_options(test_manifest_indeterminate_flush PRIVATE
+      -Wl,--wrap=fsync -Wl,--wrap=rename)
+    minikv_add_test(test_sst_dirsync_before_manifest
+      tests/engine/test_sst_dirsync_before_manifest.cpp)
+    target_link_options(test_sst_dirsync_before_manifest PRIVATE
+      -Wl,--wrap=fsync)
+  endif()
   minikv_add_test(test_db tests/engine/test_db.cpp)
   minikv_add_test(test_sstable tests/engine/test_sstable.cpp)
   minikv_add_test(test_flush tests/engine/test_flush.cpp)
@@ -117,6 +152,9 @@ if(MINIKV_BUILD_TESTS)
   minikv_add_test(test_concurrent tests/engine/test_concurrent.cpp)
   minikv_add_test(test_crash_recovery tests/engine/test_crash_recovery.cpp)
   minikv_add_test(test_rpc tests/rpc/test_rpc.cpp)
+  minikv_add_test(test_rpc_frame_boundaries tests/rpc/test_rpc_frame_boundaries.cpp)
+  minikv_add_test(test_rpc_deadline tests/rpc/test_rpc_deadline.cpp)
+  minikv_add_test(test_rpc_server_lifecycle tests/rpc/test_rpc_server_lifecycle.cpp)
   minikv_add_test(test_raft_election tests/raft/test_raft_election.cpp)
   minikv_add_test(test_raft_replicate tests/raft/test_raft_replicate.cpp)
   minikv_add_test(test_raft_persist tests/raft/test_raft_persist.cpp)

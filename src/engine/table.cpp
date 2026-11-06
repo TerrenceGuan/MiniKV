@@ -215,7 +215,8 @@ Status Table::Get(const Slice& user_key, SequenceNumber snapshot,
     return Status::OK();
   }
 
-  // 按 user_key 二分；同 key 多版本中选 sequence<=snapshot 的最新一条。
+  // offsets_ 对应 internal key 顺序：user_key 升序、同 key 的 sequence 降序。
+  // 二分找同 key 版本段的起点，再向后找第一条不超过 snapshot 的记录。
   int left = 0;
   int right = static_cast<int>(offsets_.size()) - 1;
   int candidate = -1;
@@ -267,6 +268,7 @@ Status Table::Get(const Slice& user_key, SequenceNumber snapshot,
         *found_sequence = seq;
       }
       if (type == kTypeDeletion) {
+        // found=true + NotFound 表示本表命中了删除标记，而不是本表没有该 key。
         return Status::NotFound("deleted");
       }
       value->swap(val);

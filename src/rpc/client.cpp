@@ -4,18 +4,80 @@
 #include "engine/coding.h"
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
-#include <sys/time.h>
 #include <unistd.h>
 
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <vector>
 
 namespace minikv {
 namespace rpc {
 namespace {
+
+using Clock = std::chrono::steady_clock;
+using Deadline = Clock::time_point;
+
+bool ResponseType(MsgType request, MsgType* response) {
+  switch (request) {
+    case MsgType::kPing: *response = MsgType::kPong; return true;
+    case MsgType::kKvPutReq: *response = MsgType::kKvPutResp; return true;
+    case MsgType::kKvGetReq: *response = MsgType::kKvGetResp; return true;
+    case MsgType::kKvDeleteReq: *response = MsgType::kKvDeleteResp; return true;
+    case MsgType::kRaftRequestVoteReq: *response = MsgType::kRaftRequestVoteResp; return true;
+    case MsgType::kRaftAppendEntriesReq: *response = MsgType::kRaftAppendEntriesResp; return true;
+    case MsgType::kRaftInstallSnapshotReq: *response = MsgType::kRaftInstallSnapshotResp; return true;
+    default: return false;
+  }
+}
+
+Status WaitReady(int fd, short events, Deadline deadline) {
+  while (true) {
+    const auto now = Clock::now();
+    if (now >= deadline) return Status::IOError("rpc deadline exceeded");
+    auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
+    int timeout = static_cast<int>(remaining.count());
+    if (timeout == 0) timeout = 1;
+    pollfd pfd{fd, events, 0};
+    int ready = ::poll(&pfd, 1, timeout);
+    if (ready > 0) return Status::OK();
+    if (ready == 0) continue;
+    if (errno != EINTR) return Status::IOError(std::string("poll: ") + std::strerror(errno));
+  }
+}
+
+Status WriteUntil(int fd, const char* data, size_t n, Deadline deadline,
+                  bool* send_attempted) {
+  size_t off = 0;
+  while (off < n) {
+    Status s = WaitReady(fd, POLLOUT, deadline);
+    if (!s.ok()) return s;
+    *send_attempted = true;
+    ssize_t w = ::send(fd, data + off, n - off, MSG_NOSIGNAL | MSG_DONTWAIT);
+    if (w > 0) { off += static_cast<size_t>(w); continue; }
+    if (w < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
+    return Status::IOError(std::string("send: ") + std::strerror(errno));
+  }
+  return Status::OK();
+}
+
+Status ReadUntil(int fd, char* data, size_t n, Deadline deadline) {
+  size_t off = 0;
+  while (off < n) {
+    Status s = WaitReady(fd, POLLIN, deadline);
+    if (!s.ok()) return s;
+    ssize_t r = ::recv(fd, data + off, n - off, MSG_DONTWAIT);
+    if (r > 0) { off += static_cast<size_t>(r); continue; }
+    if (r == 0) return Status::IOError("peer closed");
+    if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
+    return Status::IOError(std::string("recv: ") + std::strerror(errno));
+  }
+  return Status::OK();
+}
 
 Status IoWriteAll(int fd, const char* data, size_t n) {
   size_t off = 0;
@@ -71,8 +133,8 @@ Status ReadFrame(int fd, std::string* payload) {
     return s;
   }
   const uint32_t len = DecodeFixed32(lenbuf);
-  if (len > kRpcMaxPayload) {
-    return Status::Corruption("frame length too large");
+  if (len < kRpcHeaderSize || len > kRpcMaxPayload) {
+    return Status::Corruption("invalid frame length");
   }
   payload->assign(static_cast<size_t>(len), '\0');
   if (len == 0) {
@@ -81,7 +143,7 @@ Status ReadFrame(int fd, std::string* payload) {
   return IoReadExact(fd, &(*payload)[0], len);
 }
 
-RpcClient::RpcClient() = default;
+RpcClient::RpcClient(RpcClientOptions options) : options_(options) {}
 
 RpcClient::~RpcClient() { Close(); }
 
@@ -94,14 +156,20 @@ void RpcClient::Close() {
 
 Status RpcClient::Connect(const std::string& host, uint16_t port) {
   Close();
+  last_outcome_ = RpcCallOutcome::kNotSent;
+  if (options_.connect_timeout.count() <= 0 || options_.call_timeout.count() <= 0) {
+    return Status::InvalidArgument("rpc timeouts must be positive");
+  }
   const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
   if (fd < 0) {
     return Status::IOError(std::string("socket: ") + std::strerror(errno));
   }
-  timeval timeout{};
-  timeout.tv_sec = 3;
-  ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-  ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+  const int flags = ::fcntl(fd, F_GETFL, 0);
+  if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+    const std::string err = std::strerror(errno);
+    ::close(fd);
+    return Status::IOError("fcntl: " + err);
+  }
 
   sockaddr_in addr {};
   addr.sin_family = AF_INET;
@@ -110,27 +178,75 @@ Status RpcClient::Connect(const std::string& host, uint16_t port) {
     ::close(fd);
     return Status::InvalidArgument("bad host address");
   }
+  const Deadline deadline = Clock::now() + options_.connect_timeout;
   if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
-    const std::string err = std::strerror(errno);
-    ::close(fd);
-    return Status::IOError("connect: " + err);
+    if (errno != EINPROGRESS) {
+      const std::string err = std::strerror(errno);
+      ::close(fd);
+      return Status::IOError("connect: " + err);
+    }
+    Status s = WaitReady(fd, POLLOUT, deadline);
+    if (!s.ok()) { ::close(fd); return s; }
+    int error = 0;
+    socklen_t length = sizeof(error);
+    if (::getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) != 0 || error != 0) {
+      if (error == 0) error = errno;
+      ::close(fd);
+      return Status::IOError(std::string("connect: ") + std::strerror(error));
+    }
   }
   fd_ = fd;
   return Status::OK();
 }
 
 Status RpcClient::Call(const std::string& req_payload, std::string* resp_payload) {
+  last_outcome_ = RpcCallOutcome::kNotSent;
   if (fd_ < 0) {
     return Status::IOError("client not connected");
   }
   if (resp_payload == nullptr) {
     return Status::InvalidArgument("null resp");
   }
-  Status s = WriteFrame(fd_, req_payload);
+  std::string frame;
+  Status s = EncodeFrame(req_payload, &frame);
+  if (!s.ok()) return s;
+  RpcHeader request_header;
+  std::string request_body;
+  s = DecodePayload(req_payload, &request_header, &request_body);
+  if (!s.ok()) return s;
+  MsgType expected_response;
+  if (!ResponseType(request_header.type, &expected_response))
+    return Status::InvalidArgument("unexpected request type");
+  const Deadline deadline = Clock::now() + options_.call_timeout;
+  bool send_attempted = false;
+  s = WriteUntil(fd_, frame.data(), frame.size(), deadline, &send_attempted);
   if (!s.ok()) {
+    last_outcome_ = send_attempted ? RpcCallOutcome::kUnknown : RpcCallOutcome::kNotSent;
+    Close();
     return s;
   }
-  return ReadFrame(fd_, resp_payload);
+  last_outcome_ = RpcCallOutcome::kUnknown;
+  char length_bytes[4];
+  s = ReadUntil(fd_, length_bytes, sizeof(length_bytes), deadline);
+  if (!s.ok()) { Close(); return s; }
+  uint32_t length = DecodeFixed32(length_bytes);
+  if (length < kRpcHeaderSize || length > kRpcMaxPayload) {
+    Close();
+    return Status::Corruption("invalid response frame length");
+  }
+  resp_payload->assign(length, '\0');
+  s = ReadUntil(fd_, &(*resp_payload)[0], length, deadline);
+  if (!s.ok()) { Close(); return s; }
+  RpcHeader response_header;
+  std::string response_body;
+  s = DecodePayload(*resp_payload, &response_header, &response_body);
+  if (!s.ok() || response_header.request_id != request_header.request_id ||
+      response_header.type != expected_response) {
+    Close();
+    return s.ok() ? Status::Corruption("unexpected rpc response") : s;
+  }
+  last_outcome_ = RpcCallOutcome::kCompleted;
+  return Status::OK();
 }
 
 Status RpcClient::CallPing(const std::string& nonce, std::string* echoed,

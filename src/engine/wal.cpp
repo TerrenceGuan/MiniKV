@@ -81,6 +81,7 @@ bool WalReader::ReadRecord(Slice* record, std::string* scratch, Status* status) 
   }
   if (header_size < kHeaderSize) {
     // 尾部截断：视为正常结束。
+    truncated_tail_ = true;
     eof_ = true;
     return false;
   }
@@ -102,6 +103,7 @@ bool WalReader::ReadRecord(Slice* record, std::string* scratch, Status* status) 
     }
     if (payload_size < length) {
       // 截断尾记录。
+      truncated_tail_ = true;
       eof_ = true;
       return false;
     }
@@ -117,6 +119,7 @@ bool WalReader::ReadRecord(Slice* record, std::string* scratch, Status* status) 
   }
 
   *record = Slice(scratch->data(), length);
+  complete_offset_ += kHeaderSize + length;
   return true;
 }
 

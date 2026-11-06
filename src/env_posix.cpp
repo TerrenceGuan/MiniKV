@@ -6,6 +6,7 @@
 
 #include <cerrno>
 #include <cstring>
+#include <limits>
 
 namespace minikv {
 namespace {
@@ -183,6 +184,24 @@ class PosixEnv : public Env {
     }
     *size = static_cast<uint64_t>(sbuf.st_size);
     return Status::OK();
+  }
+
+  Status TruncateFile(const std::string& fname, uint64_t size) override {
+    if (size > static_cast<uint64_t>(std::numeric_limits<off_t>::max())) {
+      return Status::InvalidArgument("truncate size exceeds off_t range");
+    }
+    const int fd = ::open(fname.c_str(), O_WRONLY);
+    if (fd < 0) return PosixError("open for truncate " + fname, errno);
+    Status s = Status::OK();
+    if (::ftruncate(fd, static_cast<off_t>(size)) != 0) {
+      s = PosixError("ftruncate " + fname, errno);
+    } else if (::fsync(fd) != 0) {
+      s = PosixError("fsync truncated file " + fname, errno);
+    }
+    if (::close(fd) != 0 && s.ok()) {
+      s = PosixError("close truncated file " + fname, errno);
+    }
+    return s;
   }
 
   Status RenameFile(const std::string& src,

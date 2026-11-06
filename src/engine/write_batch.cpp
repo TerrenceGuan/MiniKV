@@ -9,7 +9,53 @@ namespace {
 void SetCount(std::string* rep, uint32_t n) { EncodeFixed32(&(*rep)[8], n); }
 
 uint32_t GetCount(const std::string& rep) {
+  if (rep.size() < WriteBatch::kHeader) return 0;
   return DecodeFixed32(rep.data() + 8);
+}
+
+Status ParseBatch(const std::string& rep, WriteBatch::Handler* handler) {
+  if (rep.size() < WriteBatch::kHeader) {
+    return Status::Corruption("WriteBatch too small");
+  }
+  const uint32_t count = GetCount(rep);
+  const SequenceNumber first = DecodeFixed64(rep.data());
+  if (count != 0 &&
+      (first == 0 || first > kMaxSequenceNumber ||
+       static_cast<SequenceNumber>(count - 1) > kMaxSequenceNumber - first)) {
+    return Status::Corruption("WriteBatch sequence out of range");
+  }
+
+  Slice input(rep.data() + WriteBatch::kHeader,
+              rep.size() - WriteBatch::kHeader);
+  uint32_t found = 0;
+  while (!input.empty()) {
+    if (found == count) {
+      return Status::Corruption("WriteBatch count mismatch");
+    }
+    const ValueType type = static_cast<ValueType>(input[0]);
+    input.remove_prefix(1);
+
+    Slice key;
+    Slice value;
+    if (!GetLengthPrefixedSlice(&input, &key)) {
+      return Status::Corruption("bad WriteBatch key");
+    }
+    if (type == kTypeValue) {
+      if (!GetLengthPrefixedSlice(&input, &value)) {
+        return Status::Corruption("bad WriteBatch value");
+      }
+      if (handler) handler->Put(key, value);
+    } else if (type == kTypeDeletion) {
+      if (handler) handler->Delete(key);
+    } else {
+      return Status::Corruption("unknown WriteBatch tag");
+    }
+    ++found;
+  }
+  if (found != count) {
+    return Status::Corruption("WriteBatch count mismatch");
+  }
+  return Status::OK();
 }
 
 }  // namespace
@@ -50,50 +96,17 @@ void WriteBatch::Delete(const Slice& key) {
   PutLengthPrefixedSlice(&rep_, key);
 }
 
+Status WriteBatch::Validate() const { return ParseBatch(rep_, nullptr); }
+
 Status WriteBatch::Iterate(Handler* handler) const {
   if (handler == nullptr) {
     return Status::InvalidArgument("null handler");
   }
-  if (rep_.size() < kHeader) {
-    return Status::Corruption("WriteBatch too small");
-  }
-
-  SequenceNumber seq = Sequence();
-  Slice input(rep_.data() + kHeader, rep_.size() - kHeader);
-  uint32_t found = 0;
-  const uint32_t count = GetCount(rep_);
-
-  while (!input.empty()) {
-    if (input.size() < 1) {
-      return Status::Corruption("bad WriteBatch record");
-    }
-    const ValueType type = static_cast<ValueType>(input[0]);
-    input.remove_prefix(1);
-
-    Slice key;
-    Slice value;
-    if (!GetLengthPrefixedSlice(&input, &key)) {
-      return Status::Corruption("bad WriteBatch key");
-    }
-    if (type == kTypeValue) {
-      if (!GetLengthPrefixedSlice(&input, &value)) {
-        return Status::Corruption("bad WriteBatch value");
-      }
-      handler->Put(key, value);
-    } else if (type == kTypeDeletion) {
-      handler->Delete(key);
-    } else {
-      return Status::Corruption("unknown WriteBatch tag");
-    }
-    ++seq;
-    ++found;
-    (void)seq;
-  }
-
-  if (found != count) {
-    return Status::Corruption("WriteBatch count mismatch");
-  }
-  return Status::OK();
+  // 这里只解码、校验并按顺序分派操作；实际把连续序号写入 MemTable 的是 InsertInto。
+  // Two passes keep malformed input from partially invoking a stateful Handler.
+  Status s = Validate();
+  if (!s.ok()) return s;
+  return ParseBatch(rep_, handler);
 }
 
 Status WriteBatch::InsertInto(MemTable* mem) const {
@@ -115,6 +128,8 @@ Status WriteBatch::InsertInto(MemTable* mem) const {
     SequenceNumber seq_;
   };
 
+  // 用同一个 Inserter 逐条应用；Put 和 Delete 最终都转成 MemTable::Add。
+  // Iterate first validates the whole batch, then inserts all operations.
   if (rep_.size() < kHeader) {
     return Status::Corruption("WriteBatch too small");
   }

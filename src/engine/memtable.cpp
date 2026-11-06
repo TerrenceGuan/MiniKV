@@ -25,6 +25,7 @@ size_t MemTable::ApproximateMemoryUsage() { return arena_.MemoryUsage(); }
 
 void MemTable::Add(SequenceNumber s, ValueType type, const Slice& key,
                    const Slice& value) {
+  // 将用户 key 扩成 internal key（key + sequence/type），以便保留多版本并排序。
   const size_t key_size = key.size();
   const size_t val_size = value.size();
   const size_t internal_key_size = key_size + 8;
@@ -49,6 +50,7 @@ void MemTable::Add(SequenceNumber s, ValueType type, const Slice& key,
 }
 
 Status MemTable::Get(const LookupKey& lkey, std::string* value) {
+  // LookupKey 带读取序号；比较器让同 key 的新版本靠前，因此 Seek 命中首个可见版本。
   Table::Iterator iter(&table_);
   iter.Seek(lkey.memtable_key());
   if (!iter.Valid()) {
@@ -69,6 +71,7 @@ Status MemTable::Get(const LookupKey& lkey, std::string* value) {
   ValueType type;
   SequenceNumber seq = 0;
   UnpackSequenceAndType(tag, &seq, &type);
+  // seq 已由 LookupKey 的查找边界筛过；这里仅需区分值记录和删除记录。
   (void)seq;
 
   if (type == kTypeValue) {
@@ -76,6 +79,7 @@ Status MemTable::Get(const LookupKey& lkey, std::string* value) {
     value->assign(v.data(), v.size());
     return Status::OK();
   }
+  // 用特殊 NotFound 消息告知 DBImpl：这是 tombstone，应该停止查更旧层。
   return Status::NotFound("deleted");
 }
 

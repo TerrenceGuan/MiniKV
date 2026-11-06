@@ -20,6 +20,16 @@ struct VersionEdit {
   std::vector<uint64_t> sst_numbers;
 };
 
+// A rename or subsequent directory-sync error can leave the durable MANIFEST
+// version unknown. Callers must retain both old and new file sources.
+enum class ManifestSaveOutcome {
+  kNotInstalled,
+  kInstalled,
+  kIndeterminate,
+};
+
+Status SaveManifest(Env* env, const std::string& dbname, const VersionEdit& edit,
+                    ManifestSaveOutcome* outcome);
 Status SaveManifest(Env* env, const std::string& dbname, const VersionEdit& edit);
 Status LoadManifest(Env* env, const std::string& dbname, VersionEdit* edit,
                     bool* found);

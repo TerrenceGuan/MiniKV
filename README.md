@@ -63,6 +63,13 @@ mkdir -p data/demo data/cluster
 
 基准命令用于本机功能与性能观察；记录运行环境、数据规模和同步选项后再比较结果。
 
+可选的 Group Commit V1 默认关闭。嵌入式使用时可设置
+`options.enable_group_commit = true`，并按负载调整
+`group_commit_max_writers`、`group_commit_max_bytes` 和
+`group_commit_wait_us`（默认分别为 8、64 KiB、0 µs）。每次写入仍保留独立 WAL
+记录；同组只要有一次写要求同步，就共用一次 WAL 同步。组不是跨写请求事务。
+存储错误后的写入结果可能未知，需关闭并重开数据库确认实际恢复状态。
+
 ## 查看 WAL
 
 ```bash

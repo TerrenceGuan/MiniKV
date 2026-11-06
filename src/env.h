@@ -54,6 +54,8 @@ class Env {
 
   virtual bool FileExists(const std::string& fname) = 0;
   virtual Status GetFileSize(const std::string& fname, uint64_t* size) = 0;
+  // 将现有文件缩到已验证的前缀，并同步该文件后再允许后续追加。
+  virtual Status TruncateFile(const std::string& fname, uint64_t size) = 0;
   virtual Status RenameFile(const std::string& src,
                             const std::string& target) = 0;
   // Sync directory metadata after creating, renaming, or deleting durable files.

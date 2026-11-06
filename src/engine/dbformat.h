@@ -16,6 +16,8 @@ enum ValueType : uint8_t {
 };
 
 using SequenceNumber = uint64_t;
+// Internal keys reserve the low 8 bits for ValueType.
+constexpr SequenceNumber kMaxSequenceNumber = (uint64_t{1} << 56) - 1;
 
 // 打包 sequence 与 type，占 8 字节。
 inline uint64_t PackSequenceAndType(SequenceNumber seq, ValueType t) {

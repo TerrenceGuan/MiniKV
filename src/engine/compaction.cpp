@@ -64,6 +64,7 @@ struct HeapItem {
 
 Status CompactTables(Env* env, const std::string& output_fname,
                      const std::vector<Table*>& inputs) {
+  // 每个输入 SST 都是有序流；小顶堆每次取全局最小 internal key，完成多路归并。
   std::vector<std::unique_ptr<Table::Iterator>> owned;
   std::priority_queue<HeapItem, std::vector<HeapItem>, std::greater<HeapItem>>
       heap;
@@ -95,6 +96,7 @@ Status CompactTables(Env* env, const std::string& output_fname,
 
     const Slice ikey = top.it->key();
     const Slice ukey = ExtractUserKey(ikey);
+    // internal key 让同一用户 key 的最大 sequence 先到；跳过后续旧版本，tombstone 仍保留。
     const bool drop =
         has_last && ukey.compare(Slice(last_user_key)) == 0;
     if (!drop) {

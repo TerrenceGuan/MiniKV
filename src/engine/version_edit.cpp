@@ -34,7 +34,11 @@ Status ReadFileToString(Env* env, const std::string& path, std::string* out) {
 }  // namespace
 
 Status SaveManifest(Env* env, const std::string& dbname,
-                    const VersionEdit& edit) {
+                    const VersionEdit& edit, ManifestSaveOutcome* outcome) {
+  // Callers interested only in Status may omit the outcome.
+  ManifestSaveOutcome ignored;
+  if (outcome == nullptr) outcome = &ignored;
+  *outcome = ManifestSaveOutcome::kNotInstalled;
   const std::string tmp = TempFileName(dbname, "MANIFEST.tmp");
   const std::string final_path = ManifestFileName(dbname);
 
@@ -66,11 +70,25 @@ Status SaveManifest(Env* env, const std::string& dbname,
   if (!s.ok()) {
     return s;
   }
+  // A rename error is conservatively ambiguous on some storage backends:
+  // its namespace effect may have occurred before the error surfaced.
+  *outcome = ManifestSaveOutcome::kIndeterminate;
   s = env->RenameFile(tmp, final_path);
   if (!s.ok()) {
     return s;
   }
-  return env->SyncDir(dbname);
+  // The new name is visible, but a failing directory sync leaves its
+  // persistence across power loss unknown. The caller may not delete files
+  // reachable from either the previous or the new MANIFEST.
+  s = env->SyncDir(dbname);
+  if (s.ok()) *outcome = ManifestSaveOutcome::kInstalled;
+  return s;
+}
+
+Status SaveManifest(Env* env, const std::string& dbname,
+                    const VersionEdit& edit) {
+  ManifestSaveOutcome outcome;
+  return SaveManifest(env, dbname, edit, &outcome);
 }
 
 Status LoadManifest(Env* env, const std::string& dbname, VersionEdit* edit,

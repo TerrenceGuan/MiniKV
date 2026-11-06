@@ -2,6 +2,7 @@
 # The repository root is this directory, not D:/Work/KV or its private/ sibling.
 /*
 !/.gitignore
+!/.gitattributes
 !/CMakeLists.txt
 !/README.md
 !/bench/

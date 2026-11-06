@@ -10,6 +10,8 @@
 #include "env.h"
 
 #include <condition_variable>
+#include <atomic>
+#include <deque>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -37,10 +39,28 @@ class DBImpl : public DB {
   void SetBackgroundHookForTest(std::function<void(const char*)> hook);
   size_t SstCountForTest() const;
   uint64_t CompactionCountForTest() const;
+  size_t WaitingWritersForTest() const;
+  void SetApplyFailureForTest(size_t after_writers);
+  struct GroupStats {
+    uint64_t groups = 0;
+    uint64_t writers = 0;
+    uint64_t max_writers = 0;
+    uint64_t deadline_seals = 0;
+  };
+  GroupStats GroupStatsForTest() const;
 
  private:
   Status Recover();
   Status Write(const WriteOptions& options, WriteBatch* updates);
+  struct PendingWriter {
+    WriteBatch* updates = nullptr;
+    bool sync = false;
+    size_t wal_bytes = 0;
+    Status result;
+    bool done = false;
+  };
+  Status ExecuteGroup(const std::vector<PendingWriter*>& group,
+                      bool sync_required, bool* storage_error);
   Status MakeRoomForWrite(std::unique_lock<std::mutex>& lock);
   Status FlushImmTable(std::unique_lock<std::mutex>& lock);
   Status CompactSizeTiered(std::unique_lock<std::mutex>& lock);
@@ -50,7 +70,8 @@ class DBImpl : public DB {
   Status RotateMemTableLog(uint64_t new_log_number);
   Status PersistManifest();
   Status PersistManifestWithTables(const std::vector<uint64_t>& table_numbers,
-                                   uint64_t prev_log_number);
+                                   uint64_t prev_log_number,
+                                   ManifestSaveOutcome* outcome = nullptr);
   Status GetFromTables(const Slice& user_key, std::string* value);
 
   const Options options_;
@@ -59,6 +80,22 @@ class DBImpl : public DB {
 
   mutable std::mutex mutex_;
   std::condition_variable cv_;
+
+  // Coordinator state is separate from storage state. Never wait for storage
+  // while holding writers_mutex_; a sealed leader runs under mutex_ instead.
+  mutable std::mutex writers_mutex_;
+  std::condition_variable writers_cv_;
+  std::deque<PendingWriter*> waiting_writers_;
+  bool leader_active_ = false;
+  bool group_executing_ = false;
+  bool closing_ = false;
+  std::atomic<bool> closing_fast_{false};
+  size_t active_writers_ = 0;
+  GroupStats group_stats_;
+  Status coordinator_error_;
+  std::mutex close_call_mutex_;
+  Status close_result_;
+  size_t apply_failure_after_for_test_ = static_cast<size_t>(-1);
 
   MemTable* mem_ = nullptr;
   MemTable* imm_ = nullptr;

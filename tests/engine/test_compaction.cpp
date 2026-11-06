@@ -131,6 +131,14 @@ int main() {
     edit.last_sequence = 10;
     edit.log_number = 1;
     edit.sst_numbers = {6, 7};
+    // This hand-built fixture must satisfy the recovery contract: a
+    // MANIFEST-referenced WAL exists even when it has no records.
+    std::unique_ptr<minikv::WritableFile> empty_log;
+    CHECK_OK(minikv::Env::Default()->NewWritableFile(
+        minikv::LogFileName(ordered, edit.log_number), &empty_log));
+    CHECK_OK(empty_log->Sync());
+    CHECK_OK(empty_log->Close());
+    CHECK_OK(minikv::Env::Default()->SyncDir(ordered));
     CHECK_OK(minikv::SaveManifest(minikv::Env::Default(), ordered, edit));
     minikv::DB* ordered_db = nullptr;
     CHECK_OK(minikv::DB::Open(options, ordered, &ordered_db));

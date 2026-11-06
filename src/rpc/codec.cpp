@@ -34,12 +34,38 @@ Status DecodeString(Slice* in, std::string* out) {
   return Status::OK();
 }
 
+Status RequireEnd(const Slice& in) {
+  return in.empty() ? Status::OK()
+                    : Status::Corruption("trailing rpc body bytes");
+}
+
+bool KnownType(MsgType type) {
+  switch (type) {
+    case MsgType::kPing: case MsgType::kPong:
+    case MsgType::kKvPutReq: case MsgType::kKvPutResp:
+    case MsgType::kKvGetReq: case MsgType::kKvGetResp:
+    case MsgType::kKvDeleteReq: case MsgType::kKvDeleteResp:
+    case MsgType::kRaftRequestVoteReq: case MsgType::kRaftRequestVoteResp:
+    case MsgType::kRaftAppendEntriesReq: case MsgType::kRaftAppendEntriesResp:
+    case MsgType::kRaftInstallSnapshotReq: case MsgType::kRaftInstallSnapshotResp:
+      return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 Status EncodePayload(const RpcHeader& header, const std::string& body,
                      std::string* payload) {
   if (payload == nullptr) {
     return Status::InvalidArgument("null payload");
+  }
+  if (body.size() > kRpcMaxPayload - kRpcHeaderSize) {
+    return Status::InvalidArgument("payload too large");
+  }
+  if (header.magic != kRpcMagic || header.version != kRpcVersion ||
+      !KnownType(header.type)) {
+    return Status::InvalidArgument("invalid rpc header");
   }
   payload->clear();
   payload->reserve(kRpcHeaderSize + body.size());
@@ -59,6 +85,9 @@ Status DecodePayload(const std::string& payload, RpcHeader* header,
   if (payload.size() < kRpcHeaderSize) {
     return Status::Corruption("payload shorter than header");
   }
+  if (payload.size() > kRpcMaxPayload) {
+    return Status::Corruption("payload too large");
+  }
   header->magic = DecodeFixed32(payload.data());
   header->version = DecodeU16(payload.data() + 4);
   header->type = static_cast<MsgType>(DecodeU16(payload.data() + 6));
@@ -69,6 +98,9 @@ Status DecodePayload(const std::string& payload, RpcHeader* header,
   if (header->version != kRpcVersion) {
     return Status::Corruption("unsupported rpc version");
   }
+  if (!KnownType(header->type)) {
+    return Status::Corruption("unknown rpc message type");
+  }
   body->assign(payload.data() + kRpcHeaderSize,
                payload.size() - kRpcHeaderSize);
   return Status::OK();
@@ -78,8 +110,8 @@ Status EncodeFrame(const std::string& payload, std::string* frame) {
   if (frame == nullptr) {
     return Status::InvalidArgument("null frame");
   }
-  if (payload.size() > kRpcMaxPayload) {
-    return Status::InvalidArgument("payload too large");
+  if (payload.size() < kRpcHeaderSize || payload.size() > kRpcMaxPayload) {
+    return Status::InvalidArgument("invalid payload length");
   }
   frame->clear();
   PutFixed32(frame, static_cast<uint32_t>(payload.size()));
@@ -98,8 +130,8 @@ Status TryDecodeFrame(const std::string& buffer, size_t* consumed,
     return Status::OK();
   }
   const uint32_t len = DecodeFixed32(buffer.data());
-  if (len > kRpcMaxPayload) {
-    return Status::Corruption("frame length too large");
+  if (len < kRpcHeaderSize || len > kRpcMaxPayload) {
+    return Status::Corruption("invalid frame length");
   }
   if (buffer.size() < 4 + static_cast<size_t>(len)) {
     return Status::OK();
@@ -115,7 +147,8 @@ Status EncodePing(const Ping& m, std::string* body) {
 }
 Status DecodePing(const std::string& body, Ping* m) {
   Slice in(body);
-  return DecodeString(&in, &m->nonce);
+  Status s = DecodeString(&in, &m->nonce);
+  return s.ok() ? RequireEnd(in) : s;
 }
 Status EncodePong(const Pong& m, std::string* body) {
   body->clear();
@@ -123,7 +156,8 @@ Status EncodePong(const Pong& m, std::string* body) {
 }
 Status DecodePong(const std::string& body, Pong* m) {
   Slice in(body);
-  return DecodeString(&in, &m->nonce);
+  Status s = DecodeString(&in, &m->nonce);
+  return s.ok() ? RequireEnd(in) : s;
 }
 
 Status EncodeKvPutReq(const KvPutReq& m, std::string* body) {
@@ -140,7 +174,8 @@ Status DecodeKvPutReq(const std::string& body, KvPutReq* m) {
   if (!s.ok()) {
     return s;
   }
-  return DecodeString(&in, &m->value);
+  s = DecodeString(&in, &m->value);
+  return s.ok() ? RequireEnd(in) : s;
 }
 Status EncodeKvPutResp(const KvPutResp& m, std::string* body) {
   body->clear();
@@ -153,7 +188,8 @@ Status DecodeKvPutResp(const std::string& body, KvPutResp* m) {
   }
   m->code = static_cast<int32_t>(DecodeFixed32(body.data()));
   Slice in(body.data() + 4, body.size() - 4);
-  return DecodeString(&in, &m->message);
+  Status s = DecodeString(&in, &m->message);
+  return s.ok() ? RequireEnd(in) : s;
 }
 
 Status EncodeKvGetReq(const KvGetReq& m, std::string* body) {
@@ -162,7 +198,8 @@ Status EncodeKvGetReq(const KvGetReq& m, std::string* body) {
 }
 Status DecodeKvGetReq(const std::string& body, KvGetReq* m) {
   Slice in(body);
-  return DecodeString(&in, &m->key);
+  Status s = DecodeString(&in, &m->key);
+  return s.ok() ? RequireEnd(in) : s;
 }
 Status EncodeKvGetResp(const KvGetResp& m, std::string* body) {
   body->clear();
@@ -183,7 +220,8 @@ Status DecodeKvGetResp(const std::string& body, KvGetResp* m) {
   if (!s.ok()) {
     return s;
   }
-  return DecodeString(&in, &m->message);
+  s = DecodeString(&in, &m->message);
+  return s.ok() ? RequireEnd(in) : s;
 }
 
 Status EncodeKvDeleteReq(const KvDeleteReq& m, std::string* body) {
@@ -192,7 +230,8 @@ Status EncodeKvDeleteReq(const KvDeleteReq& m, std::string* body) {
 }
 Status DecodeKvDeleteReq(const std::string& body, KvDeleteReq* m) {
   Slice in(body);
-  return DecodeString(&in, &m->key);
+  Status s = DecodeString(&in, &m->key);
+  return s.ok() ? RequireEnd(in) : s;
 }
 Status EncodeKvDeleteResp(const KvDeleteResp& m, std::string* body) {
   body->clear();
@@ -205,7 +244,8 @@ Status DecodeKvDeleteResp(const std::string& body, KvDeleteResp* m) {
   }
   m->code = static_cast<int32_t>(DecodeFixed32(body.data()));
   Slice in(body.data() + 4, body.size() - 4);
-  return DecodeString(&in, &m->message);
+  Status s = DecodeString(&in, &m->message);
+  return s.ok() ? RequireEnd(in) : s;
 }
 
 Status EncodeRaftRequestVoteReq(const RaftRequestVoteReq& m, std::string* body) {
@@ -217,7 +257,7 @@ Status EncodeRaftRequestVoteReq(const RaftRequestVoteReq& m, std::string* body) 
   return Status::OK();
 }
 Status DecodeRaftRequestVoteReq(const std::string& body, RaftRequestVoteReq* m) {
-  if (body.size() < 32) {
+  if (body.size() != 32) {
     return Status::Corruption("short RequestVoteReq");
   }
   m->term = DecodeFixed64(body.data());
@@ -235,7 +275,7 @@ Status EncodeRaftRequestVoteResp(const RaftRequestVoteResp& m,
 }
 Status DecodeRaftRequestVoteResp(const std::string& body,
                                  RaftRequestVoteResp* m) {
-  if (body.size() < 9) {
+  if (body.size() != 9) {
     return Status::Corruption("short RequestVoteResp");
   }
   m->term = DecodeFixed64(body.data());
@@ -291,7 +331,7 @@ Status DecodeRaftAppendEntriesReq(const std::string& body,
     }
     m->entries.push_back(std::move(e));
   }
-  return Status::OK();
+  return RequireEnd(in);
 }
 Status EncodeRaftAppendEntriesResp(const RaftAppendEntriesResp& m,
                                    std::string* body) {
@@ -302,7 +342,7 @@ Status EncodeRaftAppendEntriesResp(const RaftAppendEntriesResp& m,
 }
 Status DecodeRaftAppendEntriesResp(const std::string& body,
                                    RaftAppendEntriesResp* m) {
-  if (body.size() < 9) {
+  if (body.size() != 9) {
     return Status::Corruption("short AppendEntriesResp");
   }
   m->term = DecodeFixed64(body.data());
