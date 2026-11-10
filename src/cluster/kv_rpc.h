@@ -3,6 +3,7 @@
 #include "cluster/shard_cluster.h"
 #include "minikv/status.h"
 #include "raft/node.h"
+#include "rpc/client.h"
 
 #include <atomic>
 #include <cstdint>
@@ -39,18 +40,23 @@ class RaftKvRpcService {
 // changes do not require rebuilding the client.
 class RemoteClusterClient {
  public:
-  RemoteClusterClient(std::string host, uint16_t port);
+  RemoteClusterClient(std::string host, uint16_t port,
+                      rpc::RpcClientOptions options = {});
 
-  Status Put(const std::string& key, const std::string& value);
-  Status Get(const std::string& key, std::string* value);
-  Status Delete(const std::string& key);
+  Status Put(const std::string& key, const std::string& value,
+             rpc::RpcCallResult* result = nullptr);
+  Status Get(const std::string& key, std::string* value,
+             rpc::RpcCallResult* result = nullptr);
+  Status Delete(const std::string& key, rpc::RpcCallResult* result = nullptr);
 
  private:
   Status Call(rpc::MsgType request_type, rpc::MsgType response_type,
-              const std::string& request_body, std::string* response_body);
+              const std::string& request_body, std::string* response_body,
+              rpc::RpcDeadline deadline, rpc::RpcCallResult* result);
 
   std::string host_;
   uint16_t port_;
+  rpc::RpcClientOptions options_;
   std::atomic<uint64_t> next_request_id_{1};
 };
 
