@@ -4,6 +4,7 @@
 #include "minikv/status.h"
 #include "raft/node.h"
 #include "rpc/client.h"
+#include "rpc/server.h"
 
 #include <atomic>
 #include <cstdint>
@@ -17,7 +18,8 @@ class KvRpcService {
  public:
   explicit KvRpcService(ShardCluster* cluster) : cluster_(cluster) {}
   Status Handle(const std::string& request_payload,
-                std::string* response_payload);
+                std::string* response_payload,
+                const rpc::RpcRequestContext* context = nullptr);
 
  private:
   ShardCluster* cluster_;
@@ -29,7 +31,8 @@ class RaftKvRpcService {
  public:
   RaftKvRpcService(raft::RaftNode* node, DB* db) : node_(node), db_(db) {}
   Status Handle(const std::string& request_payload,
-                std::string* response_payload);
+                std::string* response_payload,
+                const rpc::RpcRequestContext* context = nullptr);
 
  private:
   raft::RaftNode* node_;

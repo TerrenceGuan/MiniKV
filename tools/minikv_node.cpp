@@ -78,9 +78,11 @@ int main(int argc, char** argv) {
   if (!(s = node.SetStateMachine(&state_machine)).ok()) { std::cerr << s.ToString() << "\n"; return 1; }
   minikv::cluster::RaftKvRpcService service(&node, db.get());
   minikv::rpc::RpcServer server;
-  server.SetHandler([&](const std::string& req, std::string* resp) {
-    return service.Handle(req, resp);
+  s = server.SetContextHandler([&](const std::string& req, std::string* resp,
+                                    const minikv::rpc::RpcRequestContext& context) {
+    return service.Handle(req, resp, &context);
   });
+  if (!s.ok()) { std::cerr << s.ToString() << "\n"; return 1; }
   if (!(s = server.Start(endpoints[id].host, listen_port)).ok()) {
     std::cerr << s.ToString() << "\n"; return 1;
   }

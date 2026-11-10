@@ -36,9 +36,11 @@ int main(int argc, char** argv) {
   cluster.ElectReplica0Leaders(100);
   minikv::cluster::KvRpcService service(&cluster);
   minikv::rpc::RpcServer server;
-  server.SetHandler([&](const std::string& req, std::string* resp) {
-    return service.Handle(req, resp);
+  s = server.SetContextHandler([&](const std::string& req, std::string* resp,
+                                    const minikv::rpc::RpcRequestContext& context) {
+    return service.Handle(req, resp, &context);
   });
+  if (!s.ok()) { std::cerr << s.ToString() << "\n"; return 1; }
   s = server.Start("0.0.0.0", static_cast<uint16_t>(std::atoi(argv[2])));
   if (!s.ok()) {
     std::cerr << s.ToString() << "\n";

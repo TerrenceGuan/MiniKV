@@ -43,7 +43,8 @@ Status FinishBusiness(Status status, rpc::RpcDeadline deadline,
 }  // namespace
 
 Status KvRpcService::Handle(const std::string& request_payload,
-                            std::string* response_payload) {
+                            std::string* response_payload,
+                            const rpc::RpcRequestContext* context) {
   if (cluster_ == nullptr || response_payload == nullptr) {
     return Status::InvalidArgument("KV service is not initialized");
   }
@@ -51,6 +52,7 @@ Status KvRpcService::Handle(const std::string& request_payload,
   std::string body;
   Status s = rpc::DecodePayload(request_payload, &header, &body);
   if (!s.ok()) return s;
+  if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
   rpc::RpcHeader response_header = header;
   std::string response_body;
 
@@ -58,6 +60,8 @@ Status KvRpcService::Handle(const std::string& request_payload,
     rpc::KvPutReq req;
     s = rpc::DecodeKvPutReq(body, &req);
     if (!s.ok()) return s;
+    if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
+    if (context) context->MarkBusinessStarted();
     Status operation = cluster_->Put(req.key, req.value);
     rpc::KvPutResp resp;
     resp.code = StatusCode(operation);
@@ -68,7 +72,9 @@ Status KvRpcService::Handle(const std::string& request_payload,
     rpc::KvGetReq req;
     s = rpc::DecodeKvGetReq(body, &req);
     if (!s.ok()) return s;
+    if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
     rpc::KvGetResp resp;
+    if (context) context->MarkBusinessStarted();
     Status operation = cluster_->Get(req.key, &resp.value);
     resp.code = StatusCode(operation);
     resp.message = operation.ok() ? "" : operation.ToString();
@@ -78,6 +84,8 @@ Status KvRpcService::Handle(const std::string& request_payload,
     rpc::KvDeleteReq req;
     s = rpc::DecodeKvDeleteReq(body, &req);
     if (!s.ok()) return s;
+    if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
+    if (context) context->MarkBusinessStarted();
     Status operation = cluster_->Delete(req.key);
     rpc::KvDeleteResp resp;
     resp.code = StatusCode(operation);
@@ -92,7 +100,8 @@ Status KvRpcService::Handle(const std::string& request_payload,
 }
 
 Status RaftKvRpcService::Handle(const std::string& request_payload,
-                                std::string* response_payload) {
+                                std::string* response_payload,
+                                const rpc::RpcRequestContext* context) {
   if (node_ == nullptr || db_ == nullptr || response_payload == nullptr) {
     return Status::InvalidArgument("Raft KV service is not initialized");
   }
@@ -100,10 +109,11 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
   std::string body;
   Status s = rpc::DecodePayload(request_payload, &header, &body);
   if (!s.ok()) return s;
+  if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
   if (header.type == rpc::MsgType::kRaftRequestVoteReq ||
       header.type == rpc::MsgType::kRaftAppendEntriesReq ||
       header.type == rpc::MsgType::kRaftInstallSnapshotReq) {
-    return raft::HandleRaftRpcPayload(node_, request_payload, response_payload);
+    return raft::HandleRaftRpcPayload(node_, request_payload, response_payload, context);
   }
 
   rpc::RpcHeader response_header = header;
@@ -112,6 +122,8 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
     rpc::KvPutReq req;
     s = rpc::DecodeKvPutReq(body, &req);
     if (!s.ok()) return s;
+    if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
+    if (context) context->MarkBusinessStarted();
     Status operation = node_->Propose(
         raft::KvCommand::EncodePut(req.key, req.value), nullptr);
     rpc::KvPutResp resp{StatusCode(operation),
@@ -122,8 +134,12 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
     rpc::KvGetReq req;
     s = rpc::DecodeKvGetReq(body, &req);
     if (!s.ok()) return s;
+    if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
     rpc::KvGetResp resp;
+    if (context) context->MarkBusinessStarted();
     Status operation = node_->ConfirmLeadership();
+    if (operation.ok() && context && context->Cancelled())
+      operation = Status::IOError("rpc request cancelled");
     if (operation.ok()) operation = db_->Get(ReadOptions(), req.key, &resp.value);
     resp.code = StatusCode(operation);
     resp.message = operation.ok() ? "" : operation.ToString();
@@ -133,6 +149,8 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
     rpc::KvDeleteReq req;
     s = rpc::DecodeKvDeleteReq(body, &req);
     if (!s.ok()) return s;
+    if (context && context->Cancelled()) return Status::IOError("rpc request cancelled");
+    if (context) context->MarkBusinessStarted();
     Status operation = node_->Propose(raft::KvCommand::EncodeDelete(req.key),
                                       nullptr);
     rpc::KvDeleteResp resp{StatusCode(operation),

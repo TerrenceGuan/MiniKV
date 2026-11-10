@@ -12,8 +12,11 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <exception>
+#include <system_error>
 #include <vector>
 
 namespace minikv {
@@ -68,11 +71,12 @@ Status ReadServerFrame(int fd, std::string* payload,
 }
 
 Status WriteServerFrame(int fd, const std::string& payload,
-                        std::chrono::milliseconds frame) {
+                        std::chrono::milliseconds frame,
+                        Clock::time_point request_deadline) {
   std::string encoded;
   Status s = EncodeFrame(payload, &encoded);
   if (!s.ok()) return s;
-  const auto deadline = Clock::now() + frame;
+  const auto deadline = std::min(Clock::now() + frame, request_deadline);
   size_t off = 0;
   while (off < encoded.size()) {
     s = WaitFor(fd, POLLOUT, deadline);
@@ -104,17 +108,49 @@ RpcServer::RpcServer() = default;
 
 RpcServer::~RpcServer() { Stop(); }
 
-void RpcServer::SetHandler(RpcHandler handler) { handler_ = std::move(handler); }
+Status RpcServer::SetHandler(RpcHandler handler) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
+  if (running_.load()) return Status::InvalidArgument("server running");
+  handler_ = std::move(handler);
+  context_handler_ = nullptr;
+  return Status::OK();
+}
+
+Status RpcServer::SetContextHandler(ContextRpcHandler handler) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
+  if (running_.load()) return Status::InvalidArgument("server running");
+  context_handler_ = std::move(handler);
+  handler_ = nullptr;
+  return Status::OK();
+}
 
 Status RpcServer::SetMaxConnections(size_t limit) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
   if (running_.load()) return Status::InvalidArgument("server running");
   if (limit == 0) return Status::InvalidArgument("zero connection limit");
   max_connections_ = limit;
   return Status::OK();
 }
 
+Status RpcServer::SetPayloadBudget(size_t bytes) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
+  if (running_.load()) return Status::InvalidArgument("server running");
+  if (bytes < kRpcMaxPayload) return Status::InvalidArgument("payload budget too small");
+  payload_budget_ = bytes;
+  return Status::OK();
+}
+
+Status RpcServer::SetRequestTimeout(std::chrono::milliseconds timeout) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
+  if (running_.load()) return Status::InvalidArgument("server running");
+  if (timeout.count() <= 0) return Status::InvalidArgument("invalid request timeout");
+  request_timeout_ = timeout;
+  return Status::OK();
+}
+
 Status RpcServer::SetTimeouts(std::chrono::milliseconds idle,
                               std::chrono::milliseconds frame) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
   if (running_.load()) return Status::InvalidArgument("server running");
   if (idle.count() <= 0 || frame.count() <= 0)
     return Status::InvalidArgument("rpc timeouts must be positive");
@@ -128,11 +164,20 @@ size_t RpcServer::ActiveConnections() const {
   return client_fds_.size();
 }
 
+RpcServerStats RpcServer::GetStats() const {
+  std::lock_guard<std::mutex> lock(mu_);
+  RpcServerStats stats = counters_;
+  stats.active_connections = client_fds_.size();
+  stats.active_contexts = contexts_.size();
+  return stats;
+}
+
 Status RpcServer::Start(const std::string& host, uint16_t port) {
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
   if (running_.load()) {
     return Status::InvalidArgument("server already running");
   }
-  if (!handler_) {
+  if (!handler_ && !context_handler_) {
     return Status::InvalidArgument("handler not set");
   }
 
@@ -172,17 +217,24 @@ Status RpcServer::Start(const std::string& host, uint16_t port) {
 
   listen_fd_ = fd;
   running_.store(true);
-  accept_thread_ = std::thread(&RpcServer::AcceptLoop, this);
+  try {
+    accept_thread_ = std::thread(&RpcServer::AcceptLoop, this);
+  } catch (const std::system_error& e) {
+    running_.store(false);
+    ::close(fd);
+    listen_fd_ = -1;
+    return Status::IOError(std::string("accept thread: ") + e.what());
+  }
   return Status::OK();
 }
 
 void RpcServer::Stop() {
-  if (!running_.exchange(false)) {
-    if (listen_fd_ >= 0) {
-      ::close(listen_fd_);
-      listen_fd_ = -1;
-    }
-    return;
+  std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    running_.store(false);
+    for (auto& entry : contexts_) entry.second->Cancel();
+    for (int fd : client_fds_) ::shutdown(fd, SHUT_RDWR);
   }
   if (listen_fd_ >= 0) {
     ::shutdown(listen_fd_, SHUT_RDWR);
@@ -194,14 +246,17 @@ void RpcServer::Stop() {
     ::close(listen_fd_);
     listen_fd_ = -1;
   }
+  for (auto& worker : client_threads_) {
+    if (worker.thread.joinable()) {
+      worker.thread.join();
+      std::lock_guard<std::mutex> lock(mu_);
+      --counters_.completed_unjoined_workers;
+    }
+  }
   {
     std::lock_guard<std::mutex> lock(mu_);
-    for (int fd : client_fds_) ::shutdown(fd, SHUT_RDWR);
+    client_threads_.clear();
   }
-  for (auto& worker : client_threads_) {
-    if (worker.thread.joinable()) worker.thread.join();
-  }
-  client_threads_.clear();
 }
 
 void RpcServer::AcceptLoop() {
@@ -232,18 +287,37 @@ void RpcServer::AcceptLoop() {
       break;
     }
     if (client_fds_.size() >= max_connections_) {
+      ++counters_.rejected_connections;
       ::close(cfd);
       continue;
     }
-    client_fds_.insert(cfd);
-    auto finished = std::make_shared<std::atomic<bool>>(false);
-    Worker worker;
-    worker.finished = finished;
-    worker.thread = std::thread([this, cfd, finished] {
-      ServeClient(cfd);
-      finished->store(true);
-    });
-    client_threads_.push_back(std::move(worker));
+    bool registered = false;
+    try {
+      auto finished = std::make_shared<std::atomic<bool>>(false);
+      client_threads_.reserve(client_threads_.size() + 1);
+      client_fds_.insert(cfd);
+      registered = true;
+      ++counters_.active_workers;
+      Worker worker;
+      worker.finished = finished;
+      worker.thread = std::thread([this, cfd, finished] {
+        ServeClient(cfd);
+        {
+          std::lock_guard<std::mutex> lock(mu_);
+          --counters_.active_workers;
+          ++counters_.completed_unjoined_workers;
+          finished->store(true);
+        }
+      });
+      client_threads_.push_back(std::move(worker));
+    } catch (const std::exception&) {
+      if (registered) {
+        client_fds_.erase(cfd);
+        --counters_.active_workers;
+      }
+      ++counters_.rejected_connections;
+      ::close(cfd);
+    }
   }
   ReapWorkers();
 }
@@ -262,7 +336,11 @@ void RpcServer::ReapWorkers() {
       }
     }
   }
-  for (auto& thread : done) thread.join();
+  for (auto& thread : done) {
+    thread.join();
+    std::lock_guard<std::mutex> lock(mu_);
+    --counters_.completed_unjoined_workers;
+  }
 }
 
 void RpcServer::ServeClient(int client_fd) {
@@ -270,6 +348,10 @@ void RpcServer::ServeClient(int client_fd) {
     std::string req;
     Status s = ReadServerFrame(client_fd, &req, idle_timeout_, frame_timeout_);
     if (!s.ok()) {
+      if (s.message().find("deadline exceeded") != std::string::npos) {
+        std::lock_guard<std::mutex> lock(mu_);
+        ++counters_.timed_out_requests;
+      }
       break;
     }
     RpcHeader header;
@@ -278,18 +360,72 @@ void RpcServer::ServeClient(int client_fd) {
     if (!s.ok()) break;
     s = ValidateRequest(header.type, body);
     if (!s.ok()) break;
+    auto payload = std::make_shared<const std::string>(std::move(req));
+    auto context = std::make_shared<RpcRequestContext>(
+        Clock::now() + request_timeout_, payload);
+    {
+      std::lock_guard<std::mutex> lock(mu_);
+      if (!running_.load()) break;
+      if (payload->size() > payload_budget_ - counters_.payload_bytes_in_use) {
+        ++counters_.rejected_budget;
+        break;
+      }
+      counters_.payload_bytes_in_use += payload->size();
+      ++counters_.active_handlers;
+      contexts_[client_fd] = context;
+    }
     std::string resp;
-    if (handler_) {
-      s = handler_(req, &resp);
+    if (context->Cancelled()) {
+      s = Status::IOError("request cancelled before dispatch");
     } else {
-      s = Status::IOError("no handler");
+      try {
+        if (context_handler_) s = context_handler_(context->Payload(), &resp, *context);
+        else {
+          context->MarkBusinessStarted();  // Legacy handler has no safe-point contract.
+          s = handler_(context->Payload(), &resp);
+        }
+      } catch (const std::exception& e) {
+        s = Status::IOError(std::string("handler exception: ") + e.what());
+      } catch (...) {
+        s = Status::IOError("handler exception");
+      }
+    }
+    const bool stopped = context->StopRequested();
+    const bool expired = context->DeadlineExpired();
+    {
+      std::lock_guard<std::mutex> lock(mu_);
+      --counters_.active_handlers;
+      RpcRequestCompletion completion = RpcRequestCompletion::kHandlerFailed;
+      if (s.ok()) completion = RpcRequestCompletion::kBusinessCompleted;
+      else if ((stopped || expired) && !context->BusinessStarted())
+        completion = RpcRequestCompletion::kCancelled;
+      if (context->PublishOnce(completion)) {
+        if (completion == RpcRequestCompletion::kBusinessCompleted)
+          ++counters_.completed_requests;
+        else if (completion == RpcRequestCompletion::kCancelled)
+          ++counters_.cancelled_requests;
+        else ++counters_.failed_requests;
+      }
+      if (expired) ++counters_.timed_out_requests;
+    }
+    if (s.ok() && running_.load() && !context->Cancelled())
+      s = WriteServerFrame(client_fd, resp, frame_timeout_, context->Deadline());
+    else if (s.ok()) s = Status::IOError("response cancelled after business completion");
+    if (s.ok()) {
+      context->MarkResponseSent();
+      std::lock_guard<std::mutex> lock(mu_);
+      ++counters_.responses_sent;
+    } else if (!expired && context->DeadlineExpired()) {
+      std::lock_guard<std::mutex> lock(mu_);
+      ++counters_.timed_out_requests;
+    }
+    {
+      std::lock_guard<std::mutex> lock(mu_);
+      counters_.payload_bytes_in_use -= context->PayloadBytes();
+      contexts_.erase(client_fd);
     }
     if (!s.ok()) {
       // Protocol errors terminate the current connection.
-      break;
-    }
-    s = WriteServerFrame(client_fd, resp, frame_timeout_);
-    if (!s.ok()) {
       break;
     }
   }
