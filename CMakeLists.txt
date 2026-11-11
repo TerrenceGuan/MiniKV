@@ -96,6 +96,11 @@ if(MINIKV_BUILD_TOOLS)
   target_include_directories(minikv_rpc_kv_get_bench PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
+  add_executable(minikv_rpc_connection_bench bench/rpc_connection_bench.cpp)
+  target_link_libraries(minikv_rpc_connection_bench PRIVATE minikv)
+  target_include_directories(minikv_rpc_connection_bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(minikv_wal_recovery_scale_bench bench/wal_recovery_scale_bench.cpp)
     target_link_libraries(minikv_wal_recovery_scale_bench PRIVATE minikv)
@@ -164,7 +169,7 @@ if(MINIKV_BUILD_TESTS)
   minikv_add_test(test_rpc_fragment tests/rpc/test_rpc_fragment.cpp)
   set_tests_properties(test_rpc_fragment PROPERTIES TIMEOUT 30)
   minikv_add_test(test_rpc_64m_boundary tests/rpc/test_rpc_64m_boundary.cpp)
-  set_tests_properties(test_rpc_64m_boundary PROPERTIES TIMEOUT 60)
+  set_tests_properties(test_rpc_64m_boundary PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
   minikv_add_test(test_rpc_server_lifecycle tests/rpc/test_rpc_server_lifecycle.cpp)
   minikv_add_test(test_rpc_handler_stop tests/rpc/test_rpc_handler_stop.cpp)
   set_tests_properties(test_rpc_handler_stop PROPERTIES TIMEOUT 20)
