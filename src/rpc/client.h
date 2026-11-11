@@ -69,9 +69,12 @@ class RpcClient {
                   uint64_t request_id = 1);
 
  private:
-  Status Negotiate(RpcDeadline deadline, bool* legacy);
+  Status Negotiate(RpcDeadline deadline, bool* legacy, bool* closed_on_probe);
+  Status ProbeLegacyKV(const std::string& host, uint16_t port,
+                       RpcDeadline deadline);
   int fd_ = -1;
   bool negotiated_v2_ = false;
+  bool peer_closed_during_read_ = false;
   RpcClientOptions options_;
   RpcCallOutcome last_outcome_ = RpcCallOutcome::kNotSent;
   RpcCallResult last_result_;

@@ -6,6 +6,7 @@
 #include "tests/testharness.h"
 
 #include <arpa/inet.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -83,6 +84,13 @@ void SendPart(int fd, const std::string& logical, uint32_t index) {
   std::string part;
   CHECK_OK(EncodeFragment(logical, 0, index, &part));
   CHECK_OK(WriteFrame(fd, part));
+}
+
+bool WaitClosed(int fd) {
+  pollfd ready{fd, static_cast<short>(POLLIN | POLLHUP), 0};
+  if (::poll(&ready, 1, 2000) <= 0) return false;
+  char byte = 0;
+  return ::recv(fd, &byte, 1, 0) <= 0;
 }
 }  // namespace
 
@@ -170,6 +178,51 @@ int main() {
     server.Stop();
     CHECK_EQ(server.GetStats().reassembly_bytes_in_use, size_t(0));
     CHECK_EQ(server.GetStats().payload_bytes_in_use, size_t(0));
+  }
+  {
+    RpcServer server;
+    std::atomic<int> calls{0};
+    CHECK_OK(server.SetContextHandler([&](const std::string&, std::string*,
+                                          const RpcRequestContext&) {
+      ++calls;
+      return Status::OK();
+    }));
+    CHECK_OK(server.Start("127.0.0.1", 0));
+    std::string body, valid;
+    CHECK_OK(EncodePing(Ping{std::string(2 * 1024 * 1024, 'f')}, &body));
+    CHECK_OK(EncodeFragment(Payload(MsgType::kPing, body), 0, 0, &valid));
+    auto rejected = [&](std::string part) {
+      int fd = NegotiatedRaw(server.BoundPort());
+      CHECK_OK(WriteFrame(fd, part));
+      CHECK(WaitClosed(fd));
+      ::close(fd);
+    };
+    std::string bad = valid;
+    bad.back() ^= 1;  // CRC mismatch.
+    rejected(bad);
+    CHECK_OK(EncodeFragment(Payload(MsgType::kPing, body), 1, 0, &bad));
+    rejected(bad);  // Response-direction fragment sent as a request.
+    bad = valid;
+    bad[21] = 0;  // Wrong count.
+    rejected(bad);
+    bad = valid;
+    bad[25] = 0;  // Wrong total length.
+    rejected(bad);
+    bad = valid;
+    bad.push_back('x');  // Extra data after the declared slice.
+    rejected(bad);
+    bad = valid;
+    // A peer can declare a logical payload one byte beyond the 64 MiB body
+    // limit without sending the remaining fragments. Reject it immediately.
+    bad[21] = 65;  // Fragment count for 64 MiB + header + 1 byte.
+    bad[22] = bad[23] = bad[24] = 0;
+    bad[25] = 17;  // Little-endian total: 64 MiB + 17 bytes.
+    bad[26] = bad[27] = 0;
+    bad[28] = 4;
+    rejected(bad);
+    CHECK_EQ(calls.load(), 0);
+    server.Stop();
+    CHECK_EQ(server.GetStats().reassembly_bytes_in_use, size_t(0));
   }
   {
     RpcServer server;

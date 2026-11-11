@@ -143,6 +143,10 @@ void TestFlush() {
   minikv::test::Log("  Close: " + close.ToString());
   CHECK(close.IsIOError());
   delete db;
+  // The injected failure belongs to the first DB instance only. Recovery
+  // below must not accidentally re-arm the rename hook on its new MANIFEST.
+  mode = 0;
+  arm_directory_sync_failure = false;
 
   minikv::VersionEdit manifest;
   bool found = false;
@@ -208,6 +212,9 @@ void TestCompaction() {
   minikv::test::Log("  Compaction Close: " + close.ToString());
   CHECK(close.IsIOError());
   delete db;
+  // Keep the recovery DB outside the one-shot failure injection window.
+  mode = 0;
+  arm_directory_sync_failure = false;
 
   minikv::VersionEdit manifest;
   bool found = false;
