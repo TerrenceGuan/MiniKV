@@ -68,7 +68,9 @@ int main(int argc, char** argv) {
   if (!s.ok()) { std::cerr << s.ToString() << "\n"; return 1; }
   std::unique_ptr<minikv::DB> db(raw_db);
   minikv::raft::RaftStorage storage(data_dir + "/raft");
-  minikv::raft::TcpRaftTransport transport(endpoints);
+  minikv::rpc::RpcClientOptions transport_options;
+  transport_options.enable_v2 = true;
+  minikv::raft::TcpRaftTransport transport(endpoints, transport_options);
   minikv::raft::RaftConfig config;
   config.id = id;
   for (const auto& member : endpoints) if (member.first != id) config.peers.push_back(member.first);

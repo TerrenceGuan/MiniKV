@@ -34,6 +34,7 @@ bool ResponseType(MsgType request, MsgType* response) {
     case MsgType::kRaftRequestVoteReq: *response = MsgType::kRaftRequestVoteResp; return true;
     case MsgType::kRaftAppendEntriesReq: *response = MsgType::kRaftAppendEntriesResp; return true;
     case MsgType::kRaftInstallSnapshotReq: *response = MsgType::kRaftInstallSnapshotResp; return true;
+    case MsgType::kHello: *response = MsgType::kHelloAck; return true;
     default: return false;
   }
 }
@@ -93,6 +94,18 @@ Status ReadUntil(int fd, char* data, size_t n, Deadline deadline,
     return Status::IOError(std::string("recv: ") + std::strerror(errno));
   }
   return Status::OK();
+}
+
+Status ReadFrameUntil(int fd, std::string* payload, Deadline deadline,
+                      const std::atomic<bool>* cancelled) {
+  char length_bytes[4];
+  Status s = ReadUntil(fd, length_bytes, 4, deadline, cancelled);
+  if (!s.ok()) return s;
+  const uint32_t length = DecodeFixed32(length_bytes);
+  if (length < kRpcHeaderSize || length > kRpcMaxPayload)
+    return Status::Corruption("invalid response frame length");
+  payload->assign(length, '\0');
+  return ReadUntil(fd, &(*payload)[0], length, deadline, cancelled);
 }
 
 Status IoWriteAll(int fd, const char* data, size_t n) {
@@ -164,6 +177,7 @@ RpcClient::RpcClient(RpcClientOptions options) : options_(options) {}
 RpcClient::~RpcClient() { Close(); }
 
 void RpcClient::Close() {
+  negotiated_v2_ = false;
   if (fd_ >= 0) {
     ::close(fd_);
     fd_ = -1;
@@ -179,6 +193,7 @@ Status RpcClient::Connect(const std::string& host, uint16_t port,
   Close();
   last_outcome_ = RpcCallOutcome::kNotSent;
   auto finish = [&](Status status, RpcFailureReason reason) {
+    last_outcome_ = RpcCallOutcome::kNotSent;
     last_result_ = {status, RpcCallOutcome::kNotSent, reason};
     return status;
   };
@@ -226,6 +241,24 @@ Status RpcClient::Connect(const std::string& host, uint16_t port,
         if (connected == 0 && Clock::now() < deadline &&
             !Cancelled(options_.cancelled)) {
           fd_ = fd;
+          if (!options_.enable_v2)
+            return finish(Status::OK(), RpcFailureReason::kNone);
+          bool legacy = false;
+          Status negotiation = Negotiate(deadline, &legacy);
+          if (legacy) {
+            Close();
+            options_.enable_v2 = false;
+            Status fallback = Connect(host, port, deadline);
+            options_.enable_v2 = true;
+            return fallback;
+          }
+          if (!negotiation.ok()) {
+            const RpcFailureReason reason = last_result_.reason == RpcFailureReason::kNone
+                ? RpcFailureReason::kProtocol : last_result_.reason;
+            Close();
+            return finish(negotiation, reason);
+          }
+          negotiated_v2_ = true;
           return finish(Status::OK(), RpcFailureReason::kNone);
         }
       }
@@ -243,6 +276,40 @@ Status RpcClient::Connect(const std::string& host, uint16_t port,
   if (Clock::now() >= deadline)
     return finish(Status::IOError("rpc deadline exceeded"), RpcFailureReason::kDeadline);
   return finish(failure, RpcFailureReason::kConnect);
+}
+
+Status RpcClient::Negotiate(RpcDeadline deadline, bool* legacy) {
+  constexpr char kProbe[] = "MiniKV/v2/hello-probe";
+  constexpr char kAvailable[] = "MiniKV/v2/available";
+  *legacy = false;
+  std::string body, request, response;
+  Status s = EncodePing(Ping{kProbe}, &body);
+  if (!s.ok()) return s;
+  RpcHeader header;
+  header.type = MsgType::kPing;
+  s = EncodePayload(header, body, &request);
+  if (!s.ok()) return s;
+  s = Call(request, &response, deadline);
+  if (!s.ok()) return s;
+  RpcHeader rh;
+  s = DecodePayload(response, &rh, &body);
+  if (!s.ok()) return s;
+  Pong pong;
+  s = DecodePong(body, &pong);
+  if (!s.ok()) return s;
+  if (pong.nonce == kProbe) { *legacy = true; return Status::OK(); }
+  if (pong.nonce != kAvailable)
+    return Status::Corruption("unexpected Hello probe response");
+  header.type = MsgType::kHello;
+  header.version = kRpcVersion2;
+  s = EncodePayload(header, std::string(1, '\x02'), &request);
+  if (!s.ok()) return s;
+  s = Call(request, &response, deadline);
+  if (!s.ok()) return s;
+  s = DecodePayload(response, &rh, &body);
+  if (!s.ok()) return s;
+  return body == std::string(1, '\x02') ? Status::OK()
+      : Status::Corruption("invalid HelloAck");
 }
 
 Status RpcClient::Call(const std::string& req_payload, std::string* resp_payload) {
@@ -265,13 +332,14 @@ Status RpcClient::Call(const std::string& req_payload, std::string* resp_payload
     return finish(Status::InvalidArgument("null resp"), RpcCallOutcome::kNotSent,
                   RpcFailureReason::kProtocol);
   }
-  std::string frame;
-  Status s = EncodeFrame(req_payload, &frame);
-  if (!s.ok()) return finish(s, RpcCallOutcome::kNotSent, RpcFailureReason::kProtocol);
   RpcHeader request_header;
   std::string request_body;
-  s = DecodePayload(req_payload, &request_header, &request_body);
+  Status s = DecodePayload(req_payload.substr(0, kRpcHeaderSize),
+                           &request_header, &request_body);
   if (!s.ok()) return finish(s, RpcCallOutcome::kNotSent, RpcFailureReason::kProtocol);
+  if (req_payload.size() > kRpcMaxPayload && !negotiated_v2_)
+    return finish(Status::InvalidArgument("large request requires v2"),
+                  RpcCallOutcome::kNotSent, RpcFailureReason::kProtocol);
   MsgType expected_response;
   if (!ResponseType(request_header.type, &expected_response))
     return finish(Status::InvalidArgument("unexpected request type"),
@@ -284,35 +352,76 @@ Status RpcClient::Call(const std::string& req_payload, std::string* resp_payload
                   cancelled ? RpcFailureReason::kCancelled : RpcFailureReason::kDeadline);
   }
   bool send_attempted = false;
-  s = WriteUntil(fd_, frame.data(), frame.size(), deadline, &send_attempted,
-                 options_.cancelled);
+  if (req_payload.size() <= kRpcMaxPayload) {
+    std::string frame;
+    s = EncodeFrame(req_payload, &frame);
+    if (s.ok()) s = WriteUntil(fd_, frame.data(), frame.size(), deadline,
+                               &send_attempted, options_.cancelled);
+  } else {
+    const uint32_t count = static_cast<uint32_t>(
+        (req_payload.size() + kRpcFragmentData - 1) / kRpcFragmentData);
+    for (uint32_t index = 0; index < count; ++index) {
+      std::string fragment, frame;
+      s = EncodeFragment(req_payload, 0, index, &fragment);
+      if (s.ok()) s = EncodeFrame(fragment, &frame);
+      if (s.ok()) s = WriteUntil(fd_, frame.data(), frame.size(), deadline,
+                                 &send_attempted, options_.cancelled);
+      if (!s.ok()) break;
+    }
+  }
   if (!s.ok()) {
     Close();
     return finish(s, send_attempted ? RpcCallOutcome::kUnknown : RpcCallOutcome::kNotSent,
                   Cancelled(options_.cancelled) ? RpcFailureReason::kCancelled :
                   Clock::now() >= deadline ? RpcFailureReason::kDeadline : RpcFailureReason::kSend);
   }
-  char length_bytes[4];
-  s = ReadUntil(fd_, length_bytes, sizeof(length_bytes), deadline, options_.cancelled);
+  s = ReadFrameUntil(fd_, resp_payload, deadline, options_.cancelled);
   if (!s.ok()) {
     Close();
     return finish(s, RpcCallOutcome::kUnknown,
                   Cancelled(options_.cancelled) ? RpcFailureReason::kCancelled :
-                  Clock::now() >= deadline ? RpcFailureReason::kDeadline : RpcFailureReason::kReceive);
+                  Clock::now() >= deadline ? RpcFailureReason::kDeadline :
+                  s.IsCorruption() ? RpcFailureReason::kProtocol : RpcFailureReason::kReceive);
   }
-  uint32_t length = DecodeFixed32(length_bytes);
-  if (length < kRpcHeaderSize || length > kRpcMaxPayload) {
-    Close();
-    return finish(Status::Corruption("invalid response frame length"),
-                  RpcCallOutcome::kUnknown, RpcFailureReason::kProtocol);
+  RpcHeader wire_header;
+  std::string wire_body;
+  s = DecodePayload(resp_payload->substr(0, kRpcHeaderSize),
+                    &wire_header, &wire_body);
+  if (s.ok() && wire_header.type == MsgType::kFragment) {
+    if (!negotiated_v2_) s = Status::Corruption("unnegotiated fragment response");
+    Fragment first;
+    if (s.ok()) s = DecodeFragment(*resp_payload, &first);
+    if (s.ok() && (first.direction != 1 || first.index != 0 ||
+                   first.request_id != request_header.request_id))
+      s = Status::Corruption("invalid first response fragment");
+    if (s.ok()) {
+      std::string assembled;
+      assembled.reserve(first.total);
+      assembled.append(first.data);
+      for (uint32_t index = 1; index < first.count; ++index) {
+        std::string next;
+        s = ReadFrameUntil(fd_, &next, deadline, options_.cancelled);
+        if (!s.ok()) break;
+        Fragment part;
+        s = DecodeFragment(next, &part);
+        if (!s.ok()) break;
+        if (part.direction != 1 || part.index != index ||
+            part.count != first.count || part.total != first.total ||
+            part.request_id != first.request_id) {
+          s = Status::Corruption("out-of-order response fragment");
+          break;
+        }
+        assembled.append(part.data);
+      }
+      if (s.ok()) *resp_payload = std::move(assembled);
+    }
   }
-  resp_payload->assign(length, '\0');
-  s = ReadUntil(fd_, &(*resp_payload)[0], length, deadline, options_.cancelled);
   if (!s.ok()) {
     Close();
     return finish(s, RpcCallOutcome::kUnknown,
                   Cancelled(options_.cancelled) ? RpcFailureReason::kCancelled :
-                  Clock::now() >= deadline ? RpcFailureReason::kDeadline : RpcFailureReason::kReceive);
+                  Clock::now() >= deadline ? RpcFailureReason::kDeadline :
+                  RpcFailureReason::kProtocol);
   }
   RpcHeader response_header;
   std::string response_body;

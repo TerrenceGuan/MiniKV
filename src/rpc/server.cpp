@@ -56,11 +56,12 @@ Status ReadExact(int fd, char* out, size_t size, Clock::time_point deadline) {
 
 Status ReadServerFrame(int fd, std::string* payload,
                        std::chrono::milliseconds idle,
-                       std::chrono::milliseconds frame) {
+                       std::chrono::milliseconds frame,
+                       Clock::time_point absolute = Clock::time_point::max()) {
   char length_bytes[4];
-  Status s = ReadExact(fd, length_bytes, 1, Clock::now() + idle);
+  Status s = ReadExact(fd, length_bytes, 1, std::min(Clock::now() + idle, absolute));
   if (!s.ok()) return s;
-  const auto deadline = Clock::now() + frame;
+  const auto deadline = std::min(Clock::now() + frame, absolute);
   s = ReadExact(fd, length_bytes + 1, 3, deadline);
   if (!s.ok()) return s;
   uint32_t length = DecodeFixed32(length_bytes);
@@ -90,6 +91,24 @@ Status WriteServerFrame(int fd, const std::string& payload,
   return Status::OK();
 }
 
+Status WriteServerMessage(int fd, const std::string& payload,
+                          bool negotiated_v2, std::chrono::milliseconds frame,
+                          Clock::time_point deadline) {
+  if (payload.size() <= kRpcMaxPayload)
+    return WriteServerFrame(fd, payload, frame, deadline);
+  if (!negotiated_v2 || payload.size() > kRpcMaxLogicalPayload)
+    return Status::InvalidArgument("large response requires v2");
+  const uint32_t count = static_cast<uint32_t>(
+      (payload.size() + kRpcFragmentData - 1) / kRpcFragmentData);
+  for (uint32_t index = 0; index < count; ++index) {
+    std::string fragment;
+    Status s = EncodeFragment(payload, 1, index, &fragment);
+    if (s.ok()) s = WriteServerFrame(fd, fragment, frame, deadline);
+    if (!s.ok()) return s;
+  }
+  return Status::OK();
+}
+
 Status ValidateRequest(MsgType type, const std::string& body) {
   switch (type) {
     case MsgType::kPing: { Ping value; return DecodePing(body, &value); }
@@ -99,6 +118,8 @@ Status ValidateRequest(MsgType type, const std::string& body) {
     case MsgType::kRaftRequestVoteReq: { RaftRequestVoteReq value; return DecodeRaftRequestVoteReq(body, &value); }
     case MsgType::kRaftAppendEntriesReq: { RaftAppendEntriesReq value; return DecodeRaftAppendEntriesReq(body, &value); }
     case MsgType::kRaftInstallSnapshotReq: { RaftInstallSnapshotReq value; return DecodeRaftInstallSnapshotReq(body, &value); }
+    case MsgType::kHello: return body == std::string(1, '\x02')
+        ? Status::OK() : Status::Corruption("invalid Hello");
     default: return Status::Corruption("unexpected request type");
   }
 }
@@ -344,8 +365,20 @@ void RpcServer::ReapWorkers() {
 }
 
 void RpcServer::ServeClient(int client_fd) {
+  bool probed_v2 = false;
+  bool negotiated_v2 = false;
+  bool business_seen = false;
   while (running_.load()) {
     std::string req;
+    size_t reserved = 0;
+    uint64_t fragment_request_id = 0;
+    auto release_reassembly = [&] {
+      if (reserved != 0) {
+        std::lock_guard<std::mutex> lock(mu_);
+        counters_.reassembly_bytes_in_use -= reserved;
+        reserved = 0;
+      }
+    };
     Status s = ReadServerFrame(client_fd, &req, idle_timeout_, frame_timeout_);
     if (!s.ok()) {
       if (s.message().find("deadline exceeded") != std::string::npos) {
@@ -354,26 +387,122 @@ void RpcServer::ServeClient(int client_fd) {
       }
       break;
     }
+    const auto request_deadline = Clock::now() + request_timeout_;
     RpcHeader header;
     std::string body;
+    s = DecodePayload(req.substr(0, kRpcHeaderSize), &header, &body);
+    if (!s.ok()) break;
+    if (header.type == MsgType::kFragment) {
+      if (!negotiated_v2) break;
+      Fragment first;
+      s = DecodeFragment(req, &first);
+      if (!s.ok() || first.direction != 0 || first.index != 0) break;
+      fragment_request_id = first.request_id;
+      {
+        std::lock_guard<std::mutex> lock(mu_);
+        const size_t used = counters_.payload_bytes_in_use +
+                            counters_.reassembly_bytes_in_use;
+        if (!running_.load() || first.total > payload_budget_ - used) {
+          ++counters_.rejected_budget;
+          break;
+        }
+        counters_.reassembly_bytes_in_use += first.total;
+        reserved = first.total;
+      }
+      std::string logical;
+      logical.reserve(first.total);
+      logical.append(first.data);
+      for (uint32_t index = 1; index < first.count; ++index) {
+        std::string next;
+        s = ReadServerFrame(client_fd, &next, idle_timeout_, frame_timeout_,
+                            request_deadline);
+        if (!s.ok()) break;
+        Fragment part;
+        s = DecodeFragment(next, &part);
+        if (!s.ok()) break;
+        if (part.direction != 0 || part.index != index ||
+            part.request_id != first.request_id ||
+            part.count != first.count || part.total != first.total) {
+          s = Status::Corruption("out-of-order request fragment");
+          break;
+        }
+        logical.append(part.data);
+      }
+      if (!s.ok() || logical.size() != first.total) {
+        if (s.message().find("deadline exceeded") != std::string::npos) {
+          std::lock_guard<std::mutex> lock(mu_);
+          ++counters_.timed_out_requests;
+        }
+        release_reassembly();
+        break;
+      }
+      req = std::move(logical);
+    }
     s = DecodePayload(req, &header, &body);
-    if (!s.ok()) break;
+    if (!s.ok()) { release_reassembly(); break; }
+    if (reserved && (header.request_id != fragment_request_id ||
+                     header.type == MsgType::kFragment)) {
+      release_reassembly();
+      break;
+    }
     s = ValidateRequest(header.type, body);
-    if (!s.ok()) break;
+    if (!s.ok()) { release_reassembly(); break; }
+    if (header.type == MsgType::kPing) {
+      Ping ping;
+      s = DecodePing(body, &ping);
+      if (!s.ok()) break;
+      if (ping.nonce == "MiniKV/v2/hello-probe") {
+        if (reserved || business_seen) { release_reassembly(); break; }
+        RpcHeader reply = header;
+        reply.type = MsgType::kPong;
+        std::string reply_body, reply_payload;
+        s = EncodePong(Pong{"MiniKV/v2/available"}, &reply_body);
+        if (s.ok()) s = EncodePayload(reply, reply_body, &reply_payload);
+        if (s.ok()) s = WriteServerFrame(client_fd, reply_payload,
+                                         frame_timeout_, Clock::now() + request_timeout_);
+        if (!s.ok()) break;
+        probed_v2 = true;
+        continue;
+      }
+    }
+    if (header.type == MsgType::kHello) {
+      if (reserved) { release_reassembly(); break; }
+      if (!probed_v2 || negotiated_v2 || business_seen) break;
+      RpcHeader reply = header;
+      reply.type = MsgType::kHelloAck;
+      std::string reply_payload;
+      s = EncodePayload(reply, std::string(1, '\x02'), &reply_payload);
+      if (s.ok()) s = WriteServerFrame(client_fd, reply_payload,
+                                       frame_timeout_, Clock::now() + request_timeout_);
+      if (!s.ok()) break;
+      negotiated_v2 = true;
+      continue;
+    }
     auto payload = std::make_shared<const std::string>(std::move(req));
     auto context = std::make_shared<RpcRequestContext>(
-        Clock::now() + request_timeout_, payload);
+        request_deadline, payload);
     {
       std::lock_guard<std::mutex> lock(mu_);
-      if (!running_.load()) break;
-      if (payload->size() > payload_budget_ - counters_.payload_bytes_in_use) {
+      if (!running_.load()) {
+        if (reserved) counters_.reassembly_bytes_in_use -= reserved;
+        reserved = 0;
+        break;
+      }
+      const size_t used = counters_.payload_bytes_in_use +
+                          counters_.reassembly_bytes_in_use;
+      if (!reserved && payload->size() > payload_budget_ - used) {
         ++counters_.rejected_budget;
         break;
+      }
+      if (reserved) {
+        counters_.reassembly_bytes_in_use -= reserved;
+        reserved = 0;
       }
       counters_.payload_bytes_in_use += payload->size();
       ++counters_.active_handlers;
       contexts_[client_fd] = context;
     }
+    business_seen = true;
     std::string resp;
     if (context->Cancelled()) {
       s = Status::IOError("request cancelled before dispatch");
@@ -409,7 +538,8 @@ void RpcServer::ServeClient(int client_fd) {
       if (expired) ++counters_.timed_out_requests;
     }
     if (s.ok() && running_.load() && !context->Cancelled())
-      s = WriteServerFrame(client_fd, resp, frame_timeout_, context->Deadline());
+      s = WriteServerMessage(client_fd, resp, negotiated_v2, frame_timeout_,
+                             context->Deadline());
     else if (s.ok()) s = Status::IOError("response cancelled after business completion");
     if (s.ok()) {
       context->MarkResponseSent();

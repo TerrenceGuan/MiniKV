@@ -11,8 +11,12 @@ namespace rpc {
 // payload： [magic:u32][version:u16][type:u16][request_id:u64][body...]
 constexpr uint32_t kRpcMagic = 0x314b564d;  // 'MVK1' LE
 constexpr uint16_t kRpcVersion = 1;
+constexpr uint16_t kRpcVersion2 = 2;
 constexpr size_t kRpcHeaderSize = 4 + 2 + 2 + 8;  // 16
 constexpr size_t kRpcMaxPayload = 16 * 1024 * 1024;
+constexpr size_t kRpcMaxLogicalBody = 64 * 1024 * 1024;
+constexpr size_t kRpcMaxLogicalPayload = kRpcHeaderSize + kRpcMaxLogicalBody;
+constexpr size_t kRpcFragmentData = 1024 * 1024;
 
 enum class MsgType : uint16_t {
   kPing = 1,
@@ -32,6 +36,9 @@ enum class MsgType : uint16_t {
   kRaftAppendEntriesResp = 23,
   kRaftInstallSnapshotReq = 24,
   kRaftInstallSnapshotResp = 25,
+  kHello = 30,
+  kHelloAck = 31,
+  kFragment = 32,
 };
 
 struct RpcHeader {

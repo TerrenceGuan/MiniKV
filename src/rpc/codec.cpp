@@ -1,8 +1,10 @@
 #include "rpc/codec.h"
 
 #include "engine/coding.h"
+#include "engine/crc32c.h"
 #include "minikv/slice.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace minikv {
@@ -48,23 +50,40 @@ bool KnownType(MsgType type) {
     case MsgType::kRaftRequestVoteReq: case MsgType::kRaftRequestVoteResp:
     case MsgType::kRaftAppendEntriesReq: case MsgType::kRaftAppendEntriesResp:
     case MsgType::kRaftInstallSnapshotReq: case MsgType::kRaftInstallSnapshotResp:
+    case MsgType::kHello: case MsgType::kHelloAck: case MsgType::kFragment:
       return true;
   }
   return false;
+}
+
+bool ValidVersionType(uint16_t version, MsgType type) {
+  const bool control = type == MsgType::kHello ||
+                       type == MsgType::kHelloAck ||
+                       type == MsgType::kFragment;
+  return KnownType(type) &&
+         ((version == kRpcVersion && !control) ||
+          (version == kRpcVersion2 && control));
 }
 
 }  // namespace
 
 Status EncodePayload(const RpcHeader& header, const std::string& body,
                      std::string* payload) {
+  if (body.size() > kRpcMaxPayload - kRpcHeaderSize)
+    return Status::InvalidArgument("payload too large");
+  return EncodeLogicalPayload(header, body, payload);
+}
+
+Status EncodeLogicalPayload(const RpcHeader& header, const std::string& body,
+                     std::string* payload) {
   if (payload == nullptr) {
     return Status::InvalidArgument("null payload");
   }
-  if (body.size() > kRpcMaxPayload - kRpcHeaderSize) {
+  if (body.size() > kRpcMaxLogicalBody) {
     return Status::InvalidArgument("payload too large");
   }
-  if (header.magic != kRpcMagic || header.version != kRpcVersion ||
-      !KnownType(header.type)) {
+  if (header.magic != kRpcMagic ||
+      !ValidVersionType(header.version, header.type)) {
     return Status::InvalidArgument("invalid rpc header");
   }
   payload->clear();
@@ -85,7 +104,7 @@ Status DecodePayload(const std::string& payload, RpcHeader* header,
   if (payload.size() < kRpcHeaderSize) {
     return Status::Corruption("payload shorter than header");
   }
-  if (payload.size() > kRpcMaxPayload) {
+  if (payload.size() > kRpcMaxLogicalPayload) {
     return Status::Corruption("payload too large");
   }
   header->magic = DecodeFixed32(payload.data());
@@ -95,14 +114,76 @@ Status DecodePayload(const std::string& payload, RpcHeader* header,
   if (header->magic != kRpcMagic) {
     return Status::Corruption("bad rpc magic");
   }
-  if (header->version != kRpcVersion) {
+  if (header->version != kRpcVersion && header->version != kRpcVersion2) {
     return Status::Corruption("unsupported rpc version");
   }
-  if (!KnownType(header->type)) {
+  if (!ValidVersionType(header->version, header->type)) {
     return Status::Corruption("unknown rpc message type");
   }
   body->assign(payload.data() + kRpcHeaderSize,
                payload.size() - kRpcHeaderSize);
+  return Status::OK();
+}
+
+Status EncodeFragment(const std::string& logical_payload, uint8_t direction,
+                      uint32_t index, std::string* payload) {
+  if (payload == nullptr || logical_payload.size() < kRpcHeaderSize ||
+      logical_payload.size() > kRpcMaxLogicalPayload || direction > 1)
+    return Status::InvalidArgument("invalid fragment source");
+  RpcHeader inner;
+  std::string ignored;
+  Status s = DecodePayload(logical_payload.substr(0, kRpcHeaderSize),
+                           &inner, &ignored);
+  if (!s.ok() || inner.type == MsgType::kFragment ||
+      inner.type == MsgType::kHello || inner.type == MsgType::kHelloAck)
+    return Status::InvalidArgument("invalid fragment message");
+  const uint32_t total = static_cast<uint32_t>(logical_payload.size());
+  const uint32_t count = static_cast<uint32_t>(
+      (logical_payload.size() + kRpcFragmentData - 1) / kRpcFragmentData);
+  if (index >= count) return Status::InvalidArgument("fragment index out of range");
+  const size_t offset = static_cast<size_t>(index) * kRpcFragmentData;
+  const size_t length = std::min(kRpcFragmentData, logical_payload.size() - offset);
+  std::string body;
+  body.push_back(static_cast<char>(direction));
+  PutFixed32(&body, index);
+  PutFixed32(&body, count);
+  PutFixed32(&body, total);
+  PutFixed32(&body, crc32c::Value(logical_payload.data() + offset, length));
+  body.append(logical_payload.data() + offset, length);
+  RpcHeader outer;
+  outer.version = kRpcVersion2;
+  outer.type = MsgType::kFragment;
+  outer.request_id = inner.request_id;
+  return EncodePayload(outer, body, payload);
+}
+
+Status DecodeFragment(const std::string& payload, Fragment* fragment) {
+  if (fragment == nullptr) return Status::InvalidArgument("null fragment");
+  RpcHeader outer;
+  std::string body;
+  Status s = DecodePayload(payload, &outer, &body);
+  if (!s.ok()) return s;
+  if (outer.type != MsgType::kFragment || body.size() < 17)
+    return Status::Corruption("invalid fragment header");
+  fragment->request_id = outer.request_id;
+  fragment->direction = static_cast<uint8_t>(body[0]);
+  fragment->index = DecodeFixed32(body.data() + 1);
+  fragment->count = DecodeFixed32(body.data() + 5);
+  fragment->total = DecodeFixed32(body.data() + 9);
+  const uint32_t crc = DecodeFixed32(body.data() + 13);
+  if (fragment->direction > 1 || fragment->total < kRpcHeaderSize ||
+      fragment->total > kRpcMaxLogicalPayload ||
+      fragment->count != (static_cast<size_t>(fragment->total) +
+                          kRpcFragmentData - 1) / kRpcFragmentData ||
+      fragment->index >= fragment->count)
+    return Status::Corruption("invalid fragment metadata");
+  const size_t offset = static_cast<size_t>(fragment->index) * kRpcFragmentData;
+  const size_t expected = std::min(kRpcFragmentData,
+                                    static_cast<size_t>(fragment->total) - offset);
+  if (body.size() - 17 != expected ||
+      crc != crc32c::Value(body.data() + 17, expected))
+    return Status::Corruption("invalid fragment data or CRC");
+  fragment->data.assign(body.data() + 17, expected);
   return Status::OK();
 }
 

@@ -41,6 +41,7 @@ struct RpcClientOptions {
   unsigned connect_attempts = 2;
   std::chrono::milliseconds retry_delay{50};
   std::atomic<bool>* cancelled = nullptr;
+  bool enable_v2 = false;
 };
 
 class RpcClient {
@@ -61,13 +62,16 @@ class RpcClient {
               RpcDeadline deadline);
   RpcCallOutcome LastOutcome() const { return last_outcome_; }
   RpcCallResult LastResult() const { return last_result_; }
+  bool NegotiatedV2() const { return negotiated_v2_; }
 
   // 便捷：Ping/Pong
   Status CallPing(const std::string& nonce, std::string* echoed,
                   uint64_t request_id = 1);
 
  private:
+  Status Negotiate(RpcDeadline deadline, bool* legacy);
   int fd_ = -1;
+  bool negotiated_v2_ = false;
   RpcClientOptions options_;
   RpcCallOutcome last_outcome_ = RpcCallOutcome::kNotSent;
   RpcCallResult last_result_;

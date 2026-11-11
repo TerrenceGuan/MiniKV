@@ -96,7 +96,7 @@ Status KvRpcService::Handle(const std::string& request_payload,
     return Status::InvalidArgument("unsupported KV RPC message");
   }
   if (!s.ok()) return s;
-  return rpc::EncodePayload(response_header, response_body, response_payload);
+  return rpc::EncodeLogicalPayload(response_header, response_body, response_payload);
 }
 
 Status RaftKvRpcService::Handle(const std::string& request_payload,
@@ -161,7 +161,7 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
     return Status::InvalidArgument("unsupported node RPC message");
   }
   if (!s.ok()) return s;
-  return rpc::EncodePayload(response_header, response_body, response_payload);
+  return rpc::EncodeLogicalPayload(response_header, response_body, response_payload);
 }
 
 RemoteClusterClient::RemoteClusterClient(std::string host, uint16_t port,
@@ -181,7 +181,7 @@ Status RemoteClusterClient::Call(rpc::MsgType request_type,
   header.type = request_type;
   header.request_id = next_request_id_.fetch_add(1);
   std::string request_payload;
-  s = rpc::EncodePayload(header, request_body, &request_payload);
+  s = rpc::EncodeLogicalPayload(header, request_body, &request_payload);
   if (!s.ok()) {
     if (result) *result = {s, rpc::RpcCallOutcome::kNotSent,
                            rpc::RpcFailureReason::kProtocol};

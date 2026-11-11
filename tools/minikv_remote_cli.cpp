@@ -12,8 +12,10 @@ int main(int argc, char** argv) {
               << "      " << argv[0] << " <host> <port> delete <key>\n";
     return 1;
   }
+  minikv::rpc::RpcClientOptions rpc_options;
+  rpc_options.enable_v2 = true;
   minikv::cluster::RemoteClusterClient client(
-      argv[1], static_cast<uint16_t>(std::atoi(argv[2])));
+      argv[1], static_cast<uint16_t>(std::atoi(argv[2])), rpc_options);
   const std::string command = argv[3];
   minikv::Status s;
   if (command == "put" && argc == 6) {

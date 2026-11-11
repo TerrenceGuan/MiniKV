@@ -30,7 +30,7 @@ Status TcpRaftTransport::Call(NodeId to, rpc::MsgType request_type,
   header.type = request_type;
   header.request_id = next_request_id_.fetch_add(1);
   std::string request_payload;
-  s = rpc::EncodePayload(header, body, &request_payload);
+  s = rpc::EncodeLogicalPayload(header, body, &request_payload);
   if (!s.ok()) {
     if (result) *result = {s, rpc::RpcCallOutcome::kNotSent,
                            rpc::RpcFailureReason::kProtocol};
