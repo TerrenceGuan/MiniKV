@@ -309,6 +309,7 @@ void RpcServer::AcceptLoop() {
     }
     if (client_fds_.size() >= max_connections_) {
       ++counters_.rejected_connections;
+      ++counters_.rejected_capacity;
       ::close(cfd);
       continue;
     }
@@ -318,6 +319,8 @@ void RpcServer::AcceptLoop() {
       client_threads_.reserve(client_threads_.size() + 1);
       client_fds_.insert(cfd);
       registered = true;
+      counters_.peak_active_connections =
+          std::max(counters_.peak_active_connections, client_fds_.size());
       ++counters_.active_workers;
       Worker worker;
       worker.finished = finished;
@@ -331,12 +334,14 @@ void RpcServer::AcceptLoop() {
         }
       });
       client_threads_.push_back(std::move(worker));
+      ++counters_.accepted_connections;
     } catch (const std::exception&) {
       if (registered) {
         client_fds_.erase(cfd);
         --counters_.active_workers;
       }
       ++counters_.rejected_connections;
+      ++counters_.rejected_worker_start;
       ::close(cfd);
     }
   }

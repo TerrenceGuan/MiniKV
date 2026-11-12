@@ -92,7 +92,7 @@ def run_bench(binary, port, version, protocol, mode, threads, size,
     values = stdout.strip().split(",")
     if len(values) != 14:
         raise RuntimeError(f"bad benchmark row: {stdout!r} {stderr!r}")
-    if stderr:
+    if stderr and process.returncode != 0:
         (root / f"error-{version}-{protocol}-{mode}-{threads}-{size}-"
                 f"{round_number}.txt").write_text(stderr, encoding="utf-8")
     return [version, round_number, *values, process.returncode,

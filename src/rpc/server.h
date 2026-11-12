@@ -72,6 +72,10 @@ struct RpcServerStats {
   size_t payload_bytes_in_use = 0;
   size_t reassembly_bytes_in_use = 0;  // v2 reassembly is not implemented.
   uint64_t rejected_connections = 0;
+  uint64_t rejected_capacity = 0;
+  uint64_t rejected_worker_start = 0;
+  uint64_t accepted_connections = 0;
+  size_t peak_active_connections = 0;
   uint64_t rejected_budget = 0;
   uint64_t cancelled_requests = 0;
   uint64_t timed_out_requests = 0;

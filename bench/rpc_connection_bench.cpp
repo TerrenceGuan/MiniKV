@@ -27,6 +27,7 @@ double CpuMs() {
 }
 
 double Quantile(const std::vector<double>& sorted, double q) {
+  if (sorted.empty()) return 0;
   const size_t index = static_cast<size_t>(std::ceil(q * sorted.size())) - 1;
   return sorted[std::min(index, sorted.size() - 1)];
 }
@@ -78,8 +79,15 @@ int main(int argc, char** argv) {
   bool go = false;
   Clock::time_point stop_at;
   std::atomic<int> failures{0}, setup_failures{0};
+  std::atomic<int> connect_failures{0}, connect_reason_connect{0};
+  std::atomic<int> connect_status_deadline{0};
+  std::atomic<int> connect_reason_deadline{0}, connect_reason_receive{0};
+  std::atomic<int> call_failures{0}, call_reason_deadline{0};
+  std::atomic<int> call_reason_receive{0}, decode_failures{0};
   std::string first_error;
   std::vector<std::vector<double>> samples(static_cast<size_t>(threads));
+  std::vector<std::vector<double>> connect_samples(static_cast<size_t>(threads));
+  std::vector<std::vector<double>> call_samples(static_cast<size_t>(threads));
   std::vector<std::thread> workers;
   workers.reserve(threads);
   for (int worker = 0; worker < threads; ++worker) {
@@ -106,8 +114,24 @@ int main(int argc, char** argv) {
         const auto deadline = begin + options.call_timeout;
         minikv::Status call_status = minikv::Status::OK();
         if (!connected) {
+          const auto connect_begin = Clock::now();
           call_status = client.Connect(argv[1], port, deadline);
+          connect_samples[static_cast<size_t>(worker)].push_back(
+              std::chrono::duration<double, std::micro>(
+                  Clock::now() - connect_begin).count());
           connected = call_status.ok();
+          if (!connected) {
+            ++connect_failures;
+            if (call_status.message() == "rpc deadline exceeded")
+              ++connect_status_deadline;
+            const auto reason = client.LastResult().reason;
+            if (reason == minikv::rpc::RpcFailureReason::kConnect)
+              ++connect_reason_connect;
+            else if (reason == minikv::rpc::RpcFailureReason::kDeadline)
+              ++connect_reason_deadline;
+            else if (reason == minikv::rpc::RpcFailureReason::kReceive)
+              ++connect_reason_receive;
+          }
         }
         std::string request, response, body;
         minikv::rpc::RpcHeader header;
@@ -117,7 +141,21 @@ int main(int argc, char** argv) {
         if (call_status.ok())
           call_status = minikv::rpc::EncodeLogicalPayload(
               header, request_body, &request);
-        if (call_status.ok()) call_status = client.Call(request, &response, deadline);
+        if (call_status.ok()) {
+          const auto call_begin = Clock::now();
+          call_status = client.Call(request, &response, deadline);
+          call_samples[static_cast<size_t>(worker)].push_back(
+              std::chrono::duration<double, std::micro>(
+                  Clock::now() - call_begin).count());
+          if (!call_status.ok()) {
+            ++call_failures;
+            const auto reason = client.LastResult().reason;
+            if (reason == minikv::rpc::RpcFailureReason::kDeadline)
+              ++call_reason_deadline;
+            else if (reason == minikv::rpc::RpcFailureReason::kReceive)
+              ++call_reason_receive;
+          }
+        }
         if (call_status.ok()) {
           minikv::rpc::RpcHeader reply;
           call_status = minikv::rpc::DecodePayload(response, &reply, &body);
@@ -129,6 +167,7 @@ int main(int argc, char** argv) {
           if (call_status.ok()) call_status = minikv::rpc::DecodeKvGetResp(body, &get);
           if (call_status.ok() && (get.code != 0 || get.value != expected))
             call_status = minikv::Status::Corruption("Get value mismatch");
+          if (!call_status.ok()) ++decode_failures;
         }
         if (!call_status.ok()) {
           ++failures;
@@ -166,6 +205,13 @@ int main(int argc, char** argv) {
   for (auto& local : samples)
     merged.insert(merged.end(), local.begin(), local.end());
   std::sort(merged.begin(), merged.end());
+  std::vector<double> connects, calls;
+  for (auto& local : connect_samples)
+    connects.insert(connects.end(), local.begin(), local.end());
+  for (auto& local : call_samples)
+    calls.insert(calls.end(), local.begin(), local.end());
+  std::sort(connects.begin(), connects.end());
+  std::sort(calls.begin(), calls.end());
   rusage usage{};
   getrusage(RUSAGE_SELF, &usage);
   std::cout << protocol << ',' << mode << ',' << threads << ',' << value_bytes
@@ -176,5 +222,19 @@ int main(int argc, char** argv) {
             << Quantile(merged, 0.99) << ',' << cpu_ms << ',' << usage.ru_maxrss
             << '\n';
   if (!first_error.empty()) std::cerr << "first failure: " << first_error << '\n';
+  std::cerr << "DIAG connect_fail=" << connect_failures.load()
+            << " connect_reason_connect=" << connect_reason_connect.load()
+            << " connect_status_deadline=" << connect_status_deadline.load()
+            << " connect_reason_deadline=" << connect_reason_deadline.load()
+            << " connect_reason_receive=" << connect_reason_receive.load()
+            << " connect_p50_us=" << Quantile(connects, 0.50)
+            << " connect_p99_us=" << Quantile(connects, 0.99)
+            << " connect_max_us=" << (connects.empty() ? 0 : connects.back())
+            << " call_fail=" << call_failures.load()
+            << " call_reason_deadline=" << call_reason_deadline.load()
+            << " call_reason_receive=" << call_reason_receive.load()
+            << " call_p50_us=" << Quantile(calls, 0.50)
+            << " call_p99_us=" << Quantile(calls, 0.99)
+            << " decode_fail=" << decode_failures.load() << '\n';
   return failures.load() == 0 && setup_failures.load() == 0 ? 0 : 1;
 }

@@ -17,7 +17,7 @@ void StopSignal(int) { running.store(false); }
 int main(int argc, char** argv) {
   if (argc < 3) {
     std::cerr << "用法: " << argv[0]
-              << " <data-dir> <port> [shards] [replicas]\n";
+              << " <data-dir> <port> [shards] [replicas] [--stats]\n";
     return 1;
   }
   minikv::cluster::ShardClusterOptions options;
@@ -56,6 +56,15 @@ int main(int argc, char** argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
   server.Stop();
+  if (argc > 5 && std::string(argv[5]) == "--stats") {
+    const auto stats = server.GetStats();
+    std::cout << "RPC_STATS accepted=" << stats.accepted_connections
+              << " rejected_capacity=" << stats.rejected_capacity
+              << " rejected_worker_start=" << stats.rejected_worker_start
+              << " rejected_total=" << stats.rejected_connections
+              << " peak_active=" << stats.peak_active_connections
+              << " active_after_stop=" << stats.active_connections << "\n";
+  }
   cluster.Close();
   return 0;
 }

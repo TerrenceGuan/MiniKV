@@ -47,6 +47,9 @@ int main() {
   CHECK(result == 0 || (result < 0 && errno == ECONNRESET));
   CHECK_EQ(server.ActiveConnections(), size_t(2));
   ::close(rejected);
+  CHECK_EQ(server.GetStats().rejected_capacity, uint64_t(1));
+  CHECK_EQ(server.GetStats().rejected_worker_start, uint64_t(0));
+  CHECK_EQ(server.GetStats().peak_active_connections, size_t(2));
   ::close(a);
   while (server.ActiveConnections() != 1 &&
          std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
@@ -59,6 +62,7 @@ int main() {
   server.Stop();
   CHECK(std::chrono::steady_clock::now() - stop_start < std::chrono::seconds(2));
   CHECK_EQ(server.ActiveConnections(), size_t(0));
+  CHECK(server.GetStats().accepted_connections >= uint64_t(2));
   ::close(b);
   ::close(c);
 
