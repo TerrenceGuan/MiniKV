@@ -63,6 +63,14 @@ int main(int argc, char** argv) {
               << " rejected_worker_start=" << stats.rejected_worker_start
               << " rejected_total=" << stats.rejected_connections
               << " peak_active=" << stats.peak_active_connections
+              << " rejected_queue=" << stats.rejected_queue
+              << " rejected_budget=" << stats.rejected_budget
+              << " rejected_response_budget="
+              << stats.rejected_response_budget
+              << " peak_queued_tasks=" << stats.peak_queued_tasks
+              << " peak_payload_bytes=" << stats.peak_payload_bytes
+              << " peak_reassembly_bytes=" << stats.peak_reassembly_bytes
+              << " peak_response_bytes=" << stats.peak_response_bytes
               << " active_after_stop=" << stats.active_connections << "\n";
   }
   cluster.Close();

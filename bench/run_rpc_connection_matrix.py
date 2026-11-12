@@ -126,25 +126,31 @@ def main():
               "target_duration_ms"]
     rows = 0
     failed_rows = 0
+    protocols = os.getenv("MINIKV_BENCH_PROTOCOLS", "v1,v2").split(",")
+    modes = os.getenv("MINIKV_BENCH_MODES", "fresh,reuse").split(",")
+    thread_counts = tuple(map(int, os.getenv(
+        "MINIKV_BENCH_THREADS", "1,8,32,128").split(",")))
+    rounds = int(os.getenv("MINIKV_BENCH_ROUNDS", "3"))
     with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(header)
-        for version, server_binary in (("old_14ee9b3", old_server),
-                                       ("new_current", new_server)):
+        for version, server_binary in (("worker_6c36072", old_server),
+                                       ("reactor_current", new_server)):
             port = free_port()
             data = root / f"{version}-data"
             data.mkdir()
             with (root / f"{version}-server.log").open("w") as log:
                 server = subprocess.Popen(
-                    [str(server_binary), str(data), str(port), "1", "1"],
+                    [str(server_binary), str(data), str(port), "1", "1",
+                     "--stats"],
                     stdout=log, stderr=subprocess.STDOUT)
                 try:
                     wait_ready(port, server)
-                    for protocol in ("v1", "v2"):
-                        for mode in ("fresh", "reuse"):
-                            for threads in (1, 8, 32, 128):
+                    for protocol in protocols:
+                        for mode in modes:
+                            for threads in thread_counts:
                                 for size in sizes:
-                                    for rep in range(1, 4):
+                                    for rep in range(1, rounds + 1):
                                         row = run_bench(
                                             bench, port, version, protocol,
                                             mode, threads, size, rep,
