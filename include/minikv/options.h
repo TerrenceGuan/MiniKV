@@ -8,7 +8,8 @@ namespace minikv {
 
 // 全局配置选项
 struct Options {
-  // MemTable 近似内存上限（字节），超过后转为 Immutable 并由后台 Flush 成 SSTable。
+  // MemTable 近似内存上限（字节），超过后转为 Immutable 并由后台 Flush 成
+  // SSTable。
   size_t write_buffer_size = 4 * 1024 * 1024;
 
   // Size-Tiered：同一大小分桶内 SST 数量达到该阈值则合并。
@@ -20,12 +21,11 @@ struct Options {
   // 写 WAL 后是否立刻 fsync。true 更安全，false 吞吐更高。
   bool sync = true;
 
-  // Optional V1 group commit. Disabled by default until workload-specific
-  // latency and throughput measurements establish suitable settings.
+  // 可选的 V1 组提交；默认关闭，待具体负载的延迟和吞吐测量确定参数。
   bool enable_group_commit = false;
   size_t group_commit_max_writers = 8;
   size_t group_commit_max_bytes = 64 * 1024;
-  // Zero avoids an unmeasured latency tax; queued Writers can still group.
+  // 设为零可避免未经测量的等待开销；排队中的 Writer 仍可合组。
   size_t group_commit_wait_us = 0;
 
   // 若目录不存在则创建。
@@ -45,4 +45,4 @@ struct WriteOptions {
   std::optional<bool> sync;
 };
 
-}  // namespace minikv
+}  // 命名空间 minikv

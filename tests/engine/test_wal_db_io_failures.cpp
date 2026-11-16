@@ -1,12 +1,12 @@
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <unistd.h>
 
 #include <atomic>
 #include <cerrno>
 #include <filesystem>
 #include <string>
+
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 
@@ -42,8 +42,8 @@ minikv::Options Options(bool sync) {
   return o;
 }
 
-void CheckGet(minikv::DB* db, const std::string& key,
-              bool found, const std::string& expected = "") {
+void CheckGet(minikv::DB* db, const std::string& key, bool found,
+              const std::string& expected = "") {
   std::string value;
   const auto s = db->Get({}, key, &value);
   if (found) {
@@ -90,8 +90,8 @@ void CheckSyncSelection() {
 }
 
 void CheckWriteFailure(int failing_call) {
-  const std::string dir = "testdata/wal_db_write_fail_" +
-                          std::to_string(failing_call);
+  const std::string dir =
+      "testdata/wal_db_write_fail_" + std::to_string(failing_call);
   fs::remove_all(dir);
   minikv::DB* db = nullptr;
   CHECK_OK(minikv::DB::Open(Options(true), dir, &db));
@@ -136,13 +136,13 @@ void CheckSyncFailure() {
   CHECK(db->Close().IsIOError());
   delete db;
   CHECK_OK(minikv::DB::Open(Options(true), dir, &db));
-  // A complete record can be replayed even when the original Put returned IOError.
+  // 即使原 Put 返回 IOError，完整记录仍可能被回放。
   CheckGet(db, "ambiguous", true, "value");
   CHECK_OK(db->Close());
   delete db;
 }
 
-}  // namespace
+}  // 命名空间
 
 extern "C" ssize_t __real_write(int fd, const void* buf, size_t count);
 extern "C" int __real_fsync(int fd);

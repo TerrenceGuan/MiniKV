@@ -1,7 +1,3 @@
-#include "cluster/kv_rpc.h"
-#include "rpc/client.h"
-#include "rpc/codec.h"
-
 #include <sys/resource.h>
 
 #include <algorithm>
@@ -15,6 +11,10 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "cluster/kv_rpc.h"
+#include "rpc/client.h"
+#include "rpc/codec.h"
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -31,7 +31,7 @@ double Quantile(const std::vector<double>& sorted, double q) {
   const size_t index = static_cast<size_t>(std::ceil(q * sorted.size())) - 1;
   return sorted[std::min(index, sorted.size() - 1)];
 }
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   if (argc != 9 && argc != 10) {
@@ -45,9 +45,8 @@ int main(int argc, char** argv) {
   const int ops_per_thread = std::atoi(argv[7]);
   const int duration_ms = argc == 10 ? std::atoi(argv[9]) : 0;
   if ((protocol != "v1" && protocol != "v2") ||
-      (mode != "fresh" && mode != "reuse") || threads <= 0 ||
-      threads > 128 || value_bytes == 0 || ops_per_thread <= 0 ||
-      duration_ms < 0)
+      (mode != "fresh" && mode != "reuse") || threads <= 0 || threads > 128 ||
+      value_bytes == 0 || ops_per_thread <= 0 || duration_ms < 0)
     return 2;
   const uint16_t port = static_cast<uint16_t>(std::atoi(argv[2]));
   minikv::rpc::RpcClientOptions options;
@@ -86,7 +85,8 @@ int main(int argc, char** argv) {
   std::atomic<int> call_reason_receive{0}, decode_failures{0};
   std::string first_error;
   std::vector<std::vector<double>> samples(static_cast<size_t>(threads));
-  std::vector<std::vector<double>> connect_samples(static_cast<size_t>(threads));
+  std::vector<std::vector<double>> connect_samples(
+      static_cast<size_t>(threads));
   std::vector<std::vector<double>> call_samples(static_cast<size_t>(threads));
   std::vector<std::thread> workers;
   workers.reserve(threads);
@@ -108,8 +108,9 @@ int main(int argc, char** argv) {
       }
       auto& local = samples[static_cast<size_t>(worker)];
       local.reserve(ops_per_thread);
-      for (int op = 0; op < ops_per_thread ||
-                       (duration_ms > 0 && Clock::now() < stop_at); ++op) {
+      for (int op = 0;
+           op < ops_per_thread || (duration_ms > 0 && Clock::now() < stop_at);
+           ++op) {
         const auto begin = Clock::now();
         const auto deadline = begin + options.call_timeout;
         minikv::Status call_status = minikv::Status::OK();
@@ -117,8 +118,9 @@ int main(int argc, char** argv) {
           const auto connect_begin = Clock::now();
           call_status = client.Connect(argv[1], port, deadline);
           connect_samples[static_cast<size_t>(worker)].push_back(
-              std::chrono::duration<double, std::micro>(
-                  Clock::now() - connect_begin).count());
+              std::chrono::duration<double, std::micro>(Clock::now() -
+                                                        connect_begin)
+                  .count());
           connected = call_status.ok();
           if (!connected) {
             ++connect_failures;
@@ -139,14 +141,15 @@ int main(int argc, char** argv) {
         header.request_id = (static_cast<uint64_t>(worker + 1) << 32) |
                             static_cast<uint32_t>(op + 1);
         if (call_status.ok())
-          call_status = minikv::rpc::EncodeLogicalPayload(
-              header, request_body, &request);
+          call_status =
+              minikv::rpc::EncodeLogicalPayload(header, request_body, &request);
         if (call_status.ok()) {
           const auto call_begin = Clock::now();
           call_status = client.Call(request, &response, deadline);
           call_samples[static_cast<size_t>(worker)].push_back(
-              std::chrono::duration<double, std::micro>(
-                  Clock::now() - call_begin).count());
+              std::chrono::duration<double, std::micro>(Clock::now() -
+                                                        call_begin)
+                  .count());
           if (!call_status.ok()) {
             ++call_failures;
             const auto reason = client.LastResult().reason;
@@ -164,7 +167,8 @@ int main(int argc, char** argv) {
                reply.request_id != header.request_id))
             call_status = minikv::Status::Corruption("wrong Get response");
           minikv::rpc::KvGetResp get;
-          if (call_status.ok()) call_status = minikv::rpc::DecodeKvGetResp(body, &get);
+          if (call_status.ok())
+            call_status = minikv::rpc::DecodeKvGetResp(body, &get);
           if (call_status.ok() && (get.code != 0 || get.value != expected))
             call_status = minikv::Status::Corruption("Get value mismatch");
           if (!call_status.ok()) ++decode_failures;
@@ -180,8 +184,9 @@ int main(int argc, char** argv) {
           client.Close();
           connected = false;
         }
-        local.push_back(std::chrono::duration<double, std::micro>(
-                            Clock::now() - begin).count());
+        local.push_back(
+            std::chrono::duration<double, std::micro>(Clock::now() - begin)
+                .count());
       }
     });
   }
@@ -199,7 +204,8 @@ int main(int argc, char** argv) {
   barrier_cv.notify_all();
   for (auto& worker : workers) worker.join();
   const double wall_ms =
-      std::chrono::duration<double, std::milli>(Clock::now() - wall_before).count();
+      std::chrono::duration<double, std::milli>(Clock::now() - wall_before)
+          .count();
   const double cpu_ms = CpuMs() - cpu_before;
   std::vector<double> merged;
   for (auto& local : samples)
@@ -221,7 +227,8 @@ int main(int argc, char** argv) {
             << Quantile(merged, 0.50) << ',' << Quantile(merged, 0.95) << ','
             << Quantile(merged, 0.99) << ',' << cpu_ms << ',' << usage.ru_maxrss
             << '\n';
-  if (!first_error.empty()) std::cerr << "first failure: " << first_error << '\n';
+  if (!first_error.empty())
+    std::cerr << "first failure: " << first_error << '\n';
   std::cerr << "DIAG connect_fail=" << connect_failures.load()
             << " connect_reason_connect=" << connect_reason_connect.load()
             << " connect_status_deadline=" << connect_status_deadline.load()

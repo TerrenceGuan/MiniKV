@@ -1,10 +1,3 @@
-#include "cluster/kv_rpc.h"
-#include "raft/tcp_transport.h"
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -14,19 +7,28 @@
 #include <string>
 #include <thread>
 
+#include "cluster/kv_rpc.h"
+#include "raft/tcp_transport.h"
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
+
 int main() {
   using namespace minikv;
   using namespace minikv::rpc;
   using Clock = std::chrono::steady_clock;
-  std::atomic<int> mode{0};  // 0 normal, 1 drop, 2 slow, 3 near deadline
+  std::atomic<int> mode{0};  // 0 正常，1 丢响应，2 慢响应，3 临近截止时间
   std::atomic<int> handled{0};
   RpcServer server;
   server.SetHandler([&](const std::string& request, std::string* response) {
     ++handled;
     const int this_mode = mode.load();
     if (this_mode == 1) return Status::IOError("injected lost response");
-    if (this_mode == 2) std::this_thread::sleep_for(std::chrono::milliseconds(230));
-    if (this_mode == 3) std::this_thread::sleep_for(std::chrono::milliseconds(95));
+    if (this_mode == 2)
+      std::this_thread::sleep_for(std::chrono::milliseconds(230));
+    if (this_mode == 3)
+      std::this_thread::sleep_for(std::chrono::milliseconds(95));
     RpcHeader header;
     std::string body;
     Status s = DecodePayload(request, &header, &body);
@@ -51,7 +53,8 @@ int main() {
   options.call_timeout = std::chrono::milliseconds(110);
   options.connect_attempts = 2;
   cluster::RemoteClusterClient remote("127.0.0.1", server.BoundPort(), options);
-  raft::TcpRaftTransport raft({{2, {"127.0.0.1", server.BoundPort()}}}, options);
+  raft::TcpRaftTransport raft({{2, {"127.0.0.1", server.BoundPort()}}},
+                              options);
   RpcCallResult result;
 
   mode = 1;
@@ -59,7 +62,7 @@ int main() {
   CHECK(!s.ok());
   CHECK(result.outcome == RpcCallOutcome::kUnknown);
   CHECK(result.reason == RpcFailureReason::kReceive);
-  CHECK_EQ(handled.load(), 1);  // Put was handled once and was not replayed.
+  CHECK_EQ(handled.load(), 1);  // Put 仅处理一次，没有重放。
 
   mode = 2;
   const auto start = Clock::now();
@@ -79,7 +82,8 @@ int main() {
   std::atomic<bool> cancelled{false};
   options.cancelled = &cancelled;
   options.call_timeout = std::chrono::milliseconds(500);
-  cluster::RemoteClusterClient cancellable("127.0.0.1", server.BoundPort(), options);
+  cluster::RemoteClusterClient cancellable("127.0.0.1", server.BoundPort(),
+                                           options);
   std::thread cancel([&] {
     std::this_thread::sleep_for(std::chrono::milliseconds(40));
     cancelled = true;
@@ -98,7 +102,8 @@ int main() {
   mode = 3;
   RpcClientOptions race_options;
   race_options.call_timeout = std::chrono::milliseconds(100);
-  cluster::RemoteClusterClient racing("127.0.0.1", server.BoundPort(), race_options);
+  cluster::RemoteClusterClient racing("127.0.0.1", server.BoundPort(),
+                                      race_options);
   for (int i = 0; i < 8; ++i) {
     s = racing.Put("race", "value", &result);
     CHECK(s.code() == result.status.code());
@@ -109,7 +114,7 @@ int main() {
   }
   mode = 0;
 
-  // The same absolute deadline covers work between Connect and Call.
+  // Connect 与 Call 之间的工作也受同一绝对截止时间约束。
   RpcClient direct(options);
   const auto shared = Clock::now() + std::chrono::milliseconds(170);
   CHECK_OK(direct.Connect("127.0.0.1", server.BoundPort(), shared));
@@ -125,16 +130,18 @@ int main() {
   CHECK(direct.LastResult().reason == RpcFailureReason::kDeadline);
   CHECK(Clock::now() - shared < std::chrono::milliseconds(100));
 
-  // Refused connections can retry, but all attempts use the same deadline.
+  // 连接被拒后可重试，但所有尝试共用同一截止时间。
   int unused = ::socket(AF_INET, SOCK_STREAM, 0);
   CHECK(unused >= 0);
   sockaddr_in address{};
   address.sin_family = AF_INET;
   address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   address.sin_port = 0;
-  CHECK(::bind(unused, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0);
+  CHECK(::bind(unused, reinterpret_cast<sockaddr*>(&address),
+               sizeof(address)) == 0);
   socklen_t size = sizeof(address);
-  CHECK(::getsockname(unused, reinterpret_cast<sockaddr*>(&address), &size) == 0);
+  CHECK(::getsockname(unused, reinterpret_cast<sockaddr*>(&address), &size) ==
+        0);
   const uint16_t unused_port = ntohs(address.sin_port);
   ::close(unused);
   RpcClientOptions retry_options;
@@ -160,7 +167,8 @@ int main() {
   CHECK(::listen(trickle_listener, 1) == 0);
   socklen_t trickle_size = sizeof(trickle_addr);
   CHECK(::getsockname(trickle_listener,
-                      reinterpret_cast<sockaddr*>(&trickle_addr), &trickle_size) == 0);
+                      reinterpret_cast<sockaddr*>(&trickle_addr),
+                      &trickle_size) == 0);
   std::thread trickle_peer([&] {
     int fd = ::accept(trickle_listener, nullptr, nullptr);
     CHECK(fd >= 0);
@@ -194,15 +202,16 @@ int main() {
   ::close(trickle_listener);
 
   retry_options.call_timeout = std::chrono::milliseconds(130);
-  cluster::RemoteClusterClient missing_kv("127.0.0.1", unused_port, retry_options);
+  cluster::RemoteClusterClient missing_kv("127.0.0.1", unused_port,
+                                          retry_options);
   s = missing_kv.Put("never-sent", "value", &result);
   CHECK(!s.ok());
   CHECK(result.outcome == RpcCallOutcome::kNotSent);
   CHECK(result.reason == RpcFailureReason::kDeadline);
-  raft::TcpRaftTransport missing_raft(
-      {{2, {"127.0.0.1", unused_port}}}, retry_options);
+  raft::TcpRaftTransport missing_raft({{2, {"127.0.0.1", unused_port}}},
+                                      retry_options);
   s = missing_raft.SendRequestVoteDetailed(2, RaftRequestVoteReq{1, 1, 0, 0},
-                                            &vote_response, &result);
+                                           &vote_response, &result);
   CHECK(!s.ok());
   CHECK(result.outcome == RpcCallOutcome::kNotSent);
   CHECK(result.reason == RpcFailureReason::kDeadline);

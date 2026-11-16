@@ -1,11 +1,11 @@
 #include "rpc/codec.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "engine/coding.h"
 #include "engine/crc32c.h"
 #include "minikv/slice.h"
-
-#include <algorithm>
-#include <cstring>
 
 namespace minikv {
 namespace rpc {
@@ -43,29 +43,36 @@ Status RequireEnd(const Slice& in) {
 
 bool KnownType(MsgType type) {
   switch (type) {
-    case MsgType::kPing: case MsgType::kPong:
-    case MsgType::kKvPutReq: case MsgType::kKvPutResp:
-    case MsgType::kKvGetReq: case MsgType::kKvGetResp:
-    case MsgType::kKvDeleteReq: case MsgType::kKvDeleteResp:
-    case MsgType::kRaftRequestVoteReq: case MsgType::kRaftRequestVoteResp:
-    case MsgType::kRaftAppendEntriesReq: case MsgType::kRaftAppendEntriesResp:
-    case MsgType::kRaftInstallSnapshotReq: case MsgType::kRaftInstallSnapshotResp:
-    case MsgType::kHello: case MsgType::kHelloAck: case MsgType::kFragment:
+    case MsgType::kPing:
+    case MsgType::kPong:
+    case MsgType::kKvPutReq:
+    case MsgType::kKvPutResp:
+    case MsgType::kKvGetReq:
+    case MsgType::kKvGetResp:
+    case MsgType::kKvDeleteReq:
+    case MsgType::kKvDeleteResp:
+    case MsgType::kRaftRequestVoteReq:
+    case MsgType::kRaftRequestVoteResp:
+    case MsgType::kRaftAppendEntriesReq:
+    case MsgType::kRaftAppendEntriesResp:
+    case MsgType::kRaftInstallSnapshotReq:
+    case MsgType::kRaftInstallSnapshotResp:
+    case MsgType::kHello:
+    case MsgType::kHelloAck:
+    case MsgType::kFragment:
       return true;
   }
   return false;
 }
 
 bool ValidVersionType(uint16_t version, MsgType type) {
-  const bool control = type == MsgType::kHello ||
-                       type == MsgType::kHelloAck ||
+  const bool control = type == MsgType::kHello || type == MsgType::kHelloAck ||
                        type == MsgType::kFragment;
-  return KnownType(type) &&
-         ((version == kRpcVersion && !control) ||
-          (version == kRpcVersion2 && control));
+  return KnownType(type) && ((version == kRpcVersion && !control) ||
+                             (version == kRpcVersion2 && control));
 }
 
-}  // namespace
+}  // 命名空间
 
 Status EncodePayload(const RpcHeader& header, const std::string& body,
                      std::string* payload) {
@@ -75,7 +82,7 @@ Status EncodePayload(const RpcHeader& header, const std::string& body,
 }
 
 Status EncodeLogicalPayload(const RpcHeader& header, const std::string& body,
-                     std::string* payload) {
+                            std::string* payload) {
   if (payload == nullptr) {
     return Status::InvalidArgument("null payload");
   }
@@ -132,17 +139,19 @@ Status EncodeFragment(const std::string& logical_payload, uint8_t direction,
     return Status::InvalidArgument("invalid fragment source");
   RpcHeader inner;
   std::string ignored;
-  Status s = DecodePayload(logical_payload.substr(0, kRpcHeaderSize),
-                           &inner, &ignored);
+  Status s = DecodePayload(logical_payload.substr(0, kRpcHeaderSize), &inner,
+                           &ignored);
   if (!s.ok() || inner.type == MsgType::kFragment ||
       inner.type == MsgType::kHello || inner.type == MsgType::kHelloAck)
     return Status::InvalidArgument("invalid fragment message");
   const uint32_t total = static_cast<uint32_t>(logical_payload.size());
   const uint32_t count = static_cast<uint32_t>(
       (logical_payload.size() + kRpcFragmentData - 1) / kRpcFragmentData);
-  if (index >= count) return Status::InvalidArgument("fragment index out of range");
+  if (index >= count)
+    return Status::InvalidArgument("fragment index out of range");
   const size_t offset = static_cast<size_t>(index) * kRpcFragmentData;
-  const size_t length = std::min(kRpcFragmentData, logical_payload.size() - offset);
+  const size_t length =
+      std::min(kRpcFragmentData, logical_payload.size() - offset);
   std::string body;
   body.push_back(static_cast<char>(direction));
   PutFixed32(&body, index);
@@ -173,13 +182,14 @@ Status DecodeFragment(const std::string& payload, Fragment* fragment) {
   const uint32_t crc = DecodeFixed32(body.data() + 13);
   if (fragment->direction > 1 || fragment->total < kRpcHeaderSize ||
       fragment->total > kRpcMaxLogicalPayload ||
-      fragment->count != (static_cast<size_t>(fragment->total) +
-                          kRpcFragmentData - 1) / kRpcFragmentData ||
+      fragment->count !=
+          (static_cast<size_t>(fragment->total) + kRpcFragmentData - 1) /
+              kRpcFragmentData ||
       fragment->index >= fragment->count)
     return Status::Corruption("invalid fragment metadata");
   const size_t offset = static_cast<size_t>(fragment->index) * kRpcFragmentData;
-  const size_t expected = std::min(kRpcFragmentData,
-                                    static_cast<size_t>(fragment->total) - offset);
+  const size_t expected =
+      std::min(kRpcFragmentData, static_cast<size_t>(fragment->total) - offset);
   if (body.size() - 17 != expected ||
       crc != crc32c::Value(body.data() + 17, expected))
     return Status::Corruption("invalid fragment data or CRC");
@@ -329,7 +339,8 @@ Status DecodeKvDeleteResp(const std::string& body, KvDeleteResp* m) {
   return s.ok() ? RequireEnd(in) : s;
 }
 
-Status EncodeRaftRequestVoteReq(const RaftRequestVoteReq& m, std::string* body) {
+Status EncodeRaftRequestVoteReq(const RaftRequestVoteReq& m,
+                                std::string* body) {
   body->clear();
   PutFixed64(body, m.term);
   PutFixed64(body, m.candidate_id);
@@ -337,7 +348,8 @@ Status EncodeRaftRequestVoteReq(const RaftRequestVoteReq& m, std::string* body) 
   PutFixed64(body, m.last_log_term);
   return Status::OK();
 }
-Status DecodeRaftRequestVoteReq(const std::string& body, RaftRequestVoteReq* m) {
+Status DecodeRaftRequestVoteReq(const std::string& body,
+                                RaftRequestVoteReq* m) {
   if (body.size() != 32) {
     return Status::Corruption("short RequestVoteReq");
   }
@@ -471,5 +483,5 @@ Status DecodeRaftInstallSnapshotResp(const std::string& body,
   return Status::OK();
 }
 
-}  // namespace rpc
-}  // namespace minikv
+}  // 命名空间 rpc
+}  // 命名空间 minikv

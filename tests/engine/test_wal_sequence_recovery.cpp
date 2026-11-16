@@ -1,3 +1,9 @@
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "engine/db_impl.h"
 #include "engine/dbformat.h"
 #include "engine/filename.h"
@@ -6,12 +12,6 @@
 #include "engine/write_batch.h"
 #include "minikv/db.h"
 #include "tests/testharness.h"
-
-#include <filesystem>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
 
 namespace fs = std::filesystem;
 namespace {
@@ -38,7 +38,8 @@ void ReplaceCurrentWal(const std::string& dir,
                        const std::vector<Record>& records) {
   minikv::VersionEdit manifest;
   bool found = false;
-  CHECK_OK(minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
+  CHECK_OK(
+      minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
   CHECK(found);
   const std::string path = minikv::LogFileName(dir, manifest.log_number);
   std::unique_ptr<minikv::WritableFile> file;
@@ -60,7 +61,10 @@ void CheckCorruption(const std::string& dir, const std::string& name) {
   minikv::test::Log("  " + name + " Open=" + status.ToString());
   CHECK(status.IsCorruption());
   CHECK(db == nullptr);
-  if (db) { db->Close().ok(); delete db; }
+  if (db) {
+    db->Close().ok();
+    delete db;
+  }
 }
 
 void TestWalSequenceCases() {
@@ -80,7 +84,8 @@ void TestWalSequenceCases() {
   CHECK_OK(db->Close());
   delete db;
   std::unique_ptr<minikv::SequentialFile> file;
-  CHECK_OK(minikv::Env::Default()->NewSequentialFile(gap + "/000001.log", &file));
+  CHECK_OK(
+      minikv::Env::Default()->NewSequentialFile(gap + "/000001.log", &file));
   minikv::WalReader reader(std::move(file));
   minikv::Slice payload;
   std::string scratch;
@@ -151,10 +156,13 @@ void TestSstOverlap() {
   minikv::test::Log("  SST/WAL overlap Open=" + status.ToString());
   CHECK(status.IsCorruption());
   CHECK(db == nullptr);
-  if (db) { db->Close().ok(); delete db; }
+  if (db) {
+    db->Close().ok();
+    delete db;
+  }
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("WAL sequence order, range, and SST overlap");

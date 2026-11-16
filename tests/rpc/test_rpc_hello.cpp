@@ -1,9 +1,3 @@
-#include "cluster/kv_rpc.h"
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -12,6 +6,12 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+
+#include "cluster/kv_rpc.h"
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
 
 namespace {
 using namespace minikv;
@@ -37,12 +37,13 @@ bool ReplyPong(int fd) {
   RpcHeader header;
   if (!ReadFrame(fd, &request).ok() ||
       !DecodePayload(request, &header, &body).ok() ||
-      header.type != MsgType::kPing) return false;
+      header.type != MsgType::kPing)
+    return false;
   header.type = MsgType::kPong;
   return EncodePayload(header, body, &response).ok() &&
          WriteFrame(fd, response).ok();
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   using namespace minikv;
@@ -96,8 +97,8 @@ int main() {
     RpcClientOptions options;
     options.enable_v2 = true;
     RpcClient client(options);
-    const auto deadline = std::chrono::steady_clock::now() +
-                          std::chrono::seconds(2);
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(2);
     CHECK_OK(client.Connect("127.0.0.1", port, deadline));
     CHECK(!client.NegotiatedV2());
     std::string echoed;

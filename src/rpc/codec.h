@@ -1,9 +1,9 @@
 #pragma once
 
+#include <string>
+
 #include "minikv/status.h"
 #include "rpc/message.h"
-
-#include <string>
 
 namespace minikv {
 namespace rpc {
@@ -11,8 +11,7 @@ namespace rpc {
 // 把 header + body 拼成 payload（不含外层 len）。
 Status EncodePayload(const RpcHeader& header, const std::string& body,
                      std::string* payload);
-// Logical v2 message; the returned payload must be fragmented before a frame write
-// when it exceeds kRpcMaxPayload.
+// v2 逻辑消息；返回的 payload 超过 kRpcMaxPayload 时，写帧前必须分片。
 Status EncodeLogicalPayload(const RpcHeader& header, const std::string& body,
                             std::string* payload);
 
@@ -28,7 +27,7 @@ Status TryDecodeFrame(const std::string& buffer, size_t* consumed,
 
 struct Fragment {
   uint64_t request_id = 0;
-  uint8_t direction = 0;  // 0=request, 1=response
+  uint8_t direction = 0;  // 0 为请求，1 为响应
   uint32_t index = 0;
   uint32_t count = 0;
   uint32_t total = 0;
@@ -82,5 +81,5 @@ Status EncodeRaftInstallSnapshotResp(const RaftInstallSnapshotResp& m,
 Status DecodeRaftInstallSnapshotResp(const std::string& body,
                                      RaftInstallSnapshotResp* m);
 
-}  // namespace rpc
-}  // namespace minikv
+}  // 命名空间 rpc
+}  // 命名空间 minikv

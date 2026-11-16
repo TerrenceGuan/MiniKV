@@ -1,13 +1,13 @@
 #pragma once
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "engine/dbformat.h"
 #include "engine/table.h"
 #include "env.h"
 #include "minikv/status.h"
-
-#include <memory>
-#include <string>
-#include <vector>
 
 namespace minikv {
 
@@ -20,18 +20,19 @@ struct VersionEdit {
   std::vector<uint64_t> sst_numbers;
 };
 
-// A rename or subsequent directory-sync error can leave the durable MANIFEST
-// version unknown. Callers must retain both old and new file sources.
+// 重命名或后续目录同步失败时，持久化的 MANIFEST
+// 版本可能未知；调用方须保留新旧文件来源。
 enum class ManifestSaveOutcome {
   kNotInstalled,
   kInstalled,
   kIndeterminate,
 };
 
-Status SaveManifest(Env* env, const std::string& dbname, const VersionEdit& edit,
-                    ManifestSaveOutcome* outcome);
-Status SaveManifest(Env* env, const std::string& dbname, const VersionEdit& edit);
+Status SaveManifest(Env* env, const std::string& dbname,
+                    const VersionEdit& edit, ManifestSaveOutcome* outcome);
+Status SaveManifest(Env* env, const std::string& dbname,
+                    const VersionEdit& edit);
 Status LoadManifest(Env* env, const std::string& dbname, VersionEdit* edit,
                     bool* found);
 
-}  // namespace minikv
+}  // 命名空间 minikv

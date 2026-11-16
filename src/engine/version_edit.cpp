@@ -1,8 +1,8 @@
 #include "engine/version_edit.h"
 
-#include "engine/filename.h"
-
 #include <sstream>
+
+#include "engine/filename.h"
 
 namespace minikv {
 namespace {
@@ -31,11 +31,11 @@ Status ReadFileToString(Env* env, const std::string& path, std::string* out) {
   return Status::OK();
 }
 
-}  // namespace
+}  // 命名空间
 
 Status SaveManifest(Env* env, const std::string& dbname,
                     const VersionEdit& edit, ManifestSaveOutcome* outcome) {
-  // Callers interested only in Status may omit the outcome.
+  // 仅关心 Status 的调用方可以不接收结果确定性。
   ManifestSaveOutcome ignored;
   if (outcome == nullptr) outcome = &ignored;
   *outcome = ManifestSaveOutcome::kNotInstalled;
@@ -70,16 +70,15 @@ Status SaveManifest(Env* env, const std::string& dbname,
   if (!s.ok()) {
     return s;
   }
-  // A rename error is conservatively ambiguous on some storage backends:
-  // its namespace effect may have occurred before the error surfaced.
+  // 在部分存储后端，重命名错误须保守视为结果不确定：
+  // 错误显现前，名称空间变更可能已经生效。
   *outcome = ManifestSaveOutcome::kIndeterminate;
   s = env->RenameFile(tmp, final_path);
   if (!s.ok()) {
     return s;
   }
-  // The new name is visible, but a failing directory sync leaves its
-  // persistence across power loss unknown. The caller may not delete files
-  // reachable from either the previous or the new MANIFEST.
+  // 新名称虽可见，但目录同步失败后无法确定掉电后是否保留；
+  // 调用方不得删除新旧 MANIFEST 任一版本可能引用的文件。
   s = env->SyncDir(dbname);
   if (s.ok()) *outcome = ManifestSaveOutcome::kInstalled;
   return s;
@@ -143,4 +142,4 @@ Status LoadManifest(Env* env, const std::string& dbname, VersionEdit* edit,
   return Status::OK();
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

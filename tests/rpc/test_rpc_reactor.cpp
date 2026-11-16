@@ -1,8 +1,3 @@
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <sys/socket.h>
@@ -14,6 +9,11 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
 
 namespace {
 using namespace minikv;
@@ -36,8 +36,8 @@ int Connect(uint16_t port) {
   address.sin_family = AF_INET;
   address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   address.sin_port = htons(port);
-  CHECK(::connect(fd, reinterpret_cast<sockaddr*>(&address),
-                  sizeof(address)) == 0);
+  CHECK(::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) ==
+        0);
   timeval timeout{2, 0};
   ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
   return fd;
@@ -94,7 +94,7 @@ void CheckDrained(const RpcServer& server) {
   CHECK_EQ(stats.reassembly_bytes_in_use, size_t(0));
   CHECK_EQ(stats.response_bytes_in_use, size_t(0));
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   const size_t initial_fds = OpenFds();
@@ -127,7 +127,7 @@ int main() {
     CHECK_EQ(::send(incomplete, frame.data(), 65536, MSG_NOSIGNAL),
              static_cast<ssize_t>(65536));
     CHECK_OK(WriteFrame(fast, PingRequest(40)));
-    ReadPong(fast, 40);  // A partial large frame cannot hold the Reactor.
+    ReadPong(fast, 40);  // 未接收完整的大帧不能长期占用 Reactor。
     ::close(incomplete);
     ::close(fast);
     server.Stop();
@@ -140,7 +140,7 @@ int main() {
     int fd = Connect(server.BoundPort());
     CHECK_OK(WriteFrame(fd, PingRequest(41)));
     CHECK_EQ(::shutdown(fd, SHUT_WR), 0);
-    ReadPong(fd, 41);  // The peer may half-close its request direction.
+    ReadPong(fd, 41);  // 对端可能半关闭请求方向。
     ::close(fd);
     server.Stop();
     CheckDrained(server);
@@ -176,7 +176,9 @@ int main() {
     cv.notify_all();
     ReadPong(first, 1);
     ReadPong(second, 2);
-    ::close(first); ::close(second); ::close(third);
+    ::close(first);
+    ::close(second);
+    ::close(third);
     server.Stop();
     CheckDrained(server);
   }
@@ -214,8 +216,7 @@ int main() {
   {
     RpcServer server;
     CHECK_OK(server.SetResponseBudget(4096));
-    CHECK_OK(server.SetHandler([](const std::string& req,
-                                  std::string* resp) {
+    CHECK_OK(server.SetHandler([](const std::string& req, std::string* resp) {
       RpcHeader header;
       std::string body;
       Status s = DecodePayload(req, &header, &body);
@@ -226,7 +227,8 @@ int main() {
     CHECK_OK(server.Start("127.0.0.1", 0));
     int fd = Connect(server.BoundPort());
     CHECK_OK(WriteFrame(fd, PingRequest(30)));
-    CHECK(Wait([&] { return server.GetStats().rejected_response_budget == 1; }));
+    CHECK(
+        Wait([&] { return server.GetStats().rejected_response_budget == 1; }));
     std::string response;
     CHECK(!ReadFrame(fd, &response).ok());
     ::close(fd);

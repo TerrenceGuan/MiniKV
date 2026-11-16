@@ -1,31 +1,35 @@
 #pragma once
 
-#include "minikv/status.h"
-#include "rpc/message.h"
-
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <functional>
-#include <memory>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "minikv/status.h"
+#include "rpc/message.h"
+
 namespace minikv {
 namespace rpc {
 
 // 请求/响应处理：输入为完整 payload（含 header），输出完整 payload。
-using RpcHandler =
-    std::function<Status(const std::string& req_payload, std::string* resp_payload)>;
+using RpcHandler = std::function<Status(const std::string& req_payload,
+                                        std::string* resp_payload)>;
 
-enum class RpcRequestCompletion { kPending, kCancelled, kBusinessCompleted,
-                                  kHandlerFailed };
+enum class RpcRequestCompletion {
+  kPending,
+  kCancelled,
+  kBusinessCompleted,
+  kHandlerFailed
+};
 
 class RpcRequestContext {
  public:
@@ -64,8 +68,8 @@ class RpcRequestContext {
   mutable std::atomic<bool> business_started_{false};
 };
 
-using ContextRpcHandler = std::function<Status(
-    const std::string&, std::string*, const RpcRequestContext&)>;
+using ContextRpcHandler = std::function<Status(const std::string&, std::string*,
+                                               const RpcRequestContext&)>;
 
 struct RpcServerStats {
   size_t active_connections = 0;
@@ -94,7 +98,7 @@ struct RpcServerStats {
   uint64_t timed_out_requests = 0;
   uint64_t completed_requests = 0;
   uint64_t failed_requests = 0;
-  uint64_t responses_sent = 0;  // Successful local send, not client receipt.
+  uint64_t responses_sent = 0;  // 服务端本地发送成功，不代表客户端已收到。
 };
 
 class RpcServer {
@@ -175,5 +179,5 @@ class RpcServer {
   std::chrono::milliseconds request_timeout_{30000};
 };
 
-}  // namespace rpc
-}  // namespace minikv
+}  // 命名空间 rpc
+}  // 命名空间 minikv

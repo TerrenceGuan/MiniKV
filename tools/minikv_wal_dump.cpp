@@ -54,7 +54,7 @@ void Usage(const char* argv0) {
             << "        " << argv0 << " ./data/demo/000001.log\n";
 }
 
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   if (argc != 2 || std::string(argv[1]) == "-h" ||

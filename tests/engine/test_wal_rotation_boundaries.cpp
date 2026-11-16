@@ -1,14 +1,14 @@
-#include "engine/db_impl.h"
-#include "engine/filename.h"
-#include "engine/version_edit.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <filesystem>
 #include <string>
+
+#include "engine/db_impl.h"
+#include "engine/filename.h"
+#include "engine/version_edit.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -47,12 +47,14 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
       if (!db->Put(w, "key-" + std::to_string(i), std::string(256, 'v')).ok())
         ::_exit(21);
       const int completed = i + 1;
-      if (::write(progress[1], &completed, sizeof(completed)) != sizeof(completed))
+      if (::write(progress[1], &completed, sizeof(completed)) !=
+          sizeof(completed))
         ::_exit(22);
       if (pause_flush) {
         minikv::VersionEdit current;
         bool found = false;
-        if (!minikv::LoadManifest(minikv::Env::Default(), dir, &current, &found).ok())
+        if (!minikv::LoadManifest(minikv::Env::Default(), dir, &current, &found)
+                 .ok())
           ::_exit(24);
         if (found && current.prev_log_number != 0) ::_exit(92);
       }
@@ -62,7 +64,8 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
   ::close(progress[1]);
   int completed = 0;
   int last_completed = 0;
-  while (::read(progress[0], &completed, sizeof(completed)) == sizeof(completed))
+  while (::read(progress[0], &completed, sizeof(completed)) ==
+         sizeof(completed))
     last_completed = completed;
   ::close(progress[0]);
   int status = 0;
@@ -73,18 +76,20 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
 
   minikv::VersionEdit manifest;
   bool found = false;
-  CHECK_OK(minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
+  CHECK_OK(
+      minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
   CHECK(found);
-  minikv::test::Log("  " + name + ": writes=" + std::to_string(last_completed) +
-                    " current_wal=" + std::to_string(manifest.log_number) +
-                    " previous_wal=" + std::to_string(manifest.prev_log_number) +
-                    " sst_count=" + std::to_string(manifest.sst_numbers.size()));
+  minikv::test::Log(
+      "  " + name + ": writes=" + std::to_string(last_completed) +
+      " current_wal=" + std::to_string(manifest.log_number) +
+      " previous_wal=" + std::to_string(manifest.prev_log_number) +
+      " sst_count=" + std::to_string(manifest.sst_numbers.size()));
   CHECK(manifest.log_number > 1);
   CHECK(fs::exists(minikv::LogFileName(dir, manifest.log_number)));
   if (hook == "flush_manifest_installed") {
     CHECK_EQ(manifest.prev_log_number, uint64_t(0));
     CHECK(!manifest.sst_numbers.empty());
-    // Hook fires before obsolete WAL deletion.
+    // 钩子在删除过时 WAL 前触发。
     CHECK(fs::exists(minikv::LogFileName(dir, 1)));
   } else {
     CHECK(manifest.prev_log_number != 0);
@@ -106,7 +111,7 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
   delete db;
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("WAL rotation and Flush installation boundaries");
@@ -115,7 +120,8 @@ int main() {
   Run("rotation_paused", "", true);
   minikv::test::LogStep("crash after SST sync, before MANIFEST install");
   Run("sst_synced", "flush_sst_synced", false);
-  minikv::test::LogStep("crash after MANIFEST install, before obsolete WAL deletion");
+  minikv::test::LogStep(
+      "crash after MANIFEST install, before obsolete WAL deletion");
   Run("manifest_installed", "flush_manifest_installed", false);
   return minikv::test::Report("test_wal_rotation_boundaries");
 }

@@ -100,5 +100,5 @@ void ClusterClient::ElectLeadersForTest(uint64_t elect_at_ms) {
   }
 }
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

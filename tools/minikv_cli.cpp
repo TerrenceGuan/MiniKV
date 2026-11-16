@@ -13,7 +13,7 @@ void PrintUsage(const char* argv0) {
             << "  " << argv0 << " <db_path> delete <key>\n";
 }
 
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   if (argc < 3) {

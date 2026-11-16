@@ -58,7 +58,7 @@ Status ParseBatch(const std::string& rep, WriteBatch::Handler* handler) {
   return Status::OK();
 }
 
-}  // namespace
+}  // 命名空间
 
 WriteBatch::WriteBatch() { Clear(); }
 
@@ -102,8 +102,8 @@ Status WriteBatch::Iterate(Handler* handler) const {
   if (handler == nullptr) {
     return Status::InvalidArgument("null handler");
   }
-  // 这里只解码、校验并按顺序分派操作；实际把连续序号写入 MemTable 的是 InsertInto。
-  // Two passes keep malformed input from partially invoking a stateful Handler.
+  // 这里只解码、校验并按顺序分派操作；实际把连续序号写入 MemTable 的是
+  // InsertInto。 两遍处理避免畸形输入只调用有状态 Handler 的一部分。
   Status s = Validate();
   if (!s.ok()) return s;
   return ParseBatch(rep_, handler);
@@ -129,7 +129,7 @@ Status WriteBatch::InsertInto(MemTable* mem) const {
   };
 
   // 用同一个 Inserter 逐条应用；Put 和 Delete 最终都转成 MemTable::Add。
-  // Iterate first validates the whole batch, then inserts all operations.
+  // Iterate 先校验整个批次，再插入全部操作。
   if (rep_.size() < kHeader) {
     return Status::Corruption("WriteBatch too small");
   }
@@ -137,4 +137,4 @@ Status WriteBatch::InsertInto(MemTable* mem) const {
   return Iterate(&inserter);
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

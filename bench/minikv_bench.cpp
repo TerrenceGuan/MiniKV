@@ -32,7 +32,7 @@ bool EnsureDir(minikv::Env* env, const std::string& path) {
   return s.ok() || env->FileExists(path);
 }
 
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   int ops = 5000;

@@ -17,7 +17,7 @@ std::string FindKeyOnShard(minikv::cluster::ShardCluster* c,
   return "";
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection(
@@ -55,7 +55,7 @@ int main() {
     minikv::test::Log("  isolated replica0; no leader");
 
     // 存活副本中让 replica1 优先当选。
-    cluster.ElectAmongLive(0, /*prefer_replica=*/1, /*elect_at_ms=*/300);
+    cluster.ElectAmongLive(0, /* 优先副本 prefer_replica= */1, /* 选举时间 elect_at_ms= */300);
     CHECK(cluster.LeaderOf(0) != nullptr);
     const minikv::raft::NodeId new_leader = cluster.LeaderOf(0)->id();
     CHECK(new_leader != old_leader);

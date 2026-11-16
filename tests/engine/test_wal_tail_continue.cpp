@@ -1,11 +1,11 @@
-#include "engine/coding.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+
+#include "engine/coding.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -77,7 +77,7 @@ void Run(const std::string& name, size_t tail_bytes) {
   delete db;
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("WAL truncated tail followed by new writes");
@@ -86,7 +86,8 @@ int main() {
   Run("partial_header", 1);
   minikv::test::LogStep("seven-byte header then Put and second Open");
   Run("header_7", 7);
-  minikv::test::LogStep("complete header and partial body then Put and second Open");
+  minikv::test::LogStep(
+      "complete header and partial body then Put and second Open");
   Run("partial_body", 8 + 4);
   return minikv::test::Report("test_wal_tail_continue");
 }

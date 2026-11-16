@@ -1,15 +1,15 @@
-#include "engine/db_impl.h"
-#include "engine/filename.h"
-#include "engine/version_edit.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <filesystem>
 #include <fstream>
 #include <string>
+
+#include "engine/db_impl.h"
+#include "engine/filename.h"
+#include "engine/version_edit.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -43,7 +43,10 @@ void ExpectMissingWalCorruption(const std::string& dir,
   CHECK(status.IsCorruption());
   CHECK_EQ(status.message(), expected_message);
   CHECK(db == nullptr);
-  if (db) { db->Close().ok(); delete db; }
+  if (db) {
+    db->Close().ok();
+    delete db;
+  }
 }
 
 void TestFreshDb(const std::string& root) {
@@ -72,8 +75,8 @@ void TestFreshDb(const std::string& root) {
 }
 
 void TestManifestlessBootstrap(const std::string& root) {
-  // A file left before the first MANIFEST was ever installed is not a
-  // committed database; no prior Open could have returned success.
+  // 首个 MANIFEST 安装前留下的文件不属于已提交数据库；此前不可能有成功返回的
+  // Open。
   const std::string dir = root + "/orphan_before_manifest";
   fs::remove_all(dir);
   fs::create_directories(dir);
@@ -105,11 +108,12 @@ void MakePrevFixture(const std::string& dir) {
     if (!minikv::DB::Open(Options(8 * 1024), dir, &db).ok()) ::_exit(20);
     static_cast<minikv::DBImpl*>(db)->SetBackgroundPausedForTest(true);
     for (int i = 0; i < 100; ++i) {
-      if (!db->Put({}, "k" + std::to_string(i),
-                   std::string(256, 'v')).ok()) ::_exit(21);
+      if (!db->Put({}, "k" + std::to_string(i), std::string(256, 'v')).ok())
+        ::_exit(21);
       minikv::VersionEdit edit;
       bool found = false;
-      if (!minikv::LoadManifest(minikv::Env::Default(), dir, &edit, &found).ok())
+      if (!minikv::LoadManifest(minikv::Env::Default(), dir, &edit, &found)
+               .ok())
         ::_exit(22);
       if (found && edit.prev_log_number != 0) ::_exit(0);
     }
@@ -155,7 +159,7 @@ void TestPrevAndCurrent(const std::string& root) {
   delete db;
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("MANIFEST references to current and previous WAL");

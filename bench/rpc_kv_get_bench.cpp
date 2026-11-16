@@ -1,5 +1,3 @@
-#include "cluster/kv_rpc.h"
-
 #include <sys/resource.h>
 
 #include <algorithm>
@@ -9,6 +7,8 @@
 #include <iostream>
 #include <string>
 #include <vector>
+
+#include "cluster/kv_rpc.h"
 
 namespace {
 double CpuMs() {
@@ -22,11 +22,12 @@ double Quantile(const std::vector<double>& sorted, double q) {
   const size_t index = static_cast<size_t>(std::ceil(q * sorted.size())) - 1;
   return sorted[std::min(index, sorted.size() - 1)];
 }
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   if (argc != 7) {
-    std::cerr << "usage: rpc_kv_get_bench host port v1|v2 value_bytes ops key\n";
+    std::cerr
+        << "usage: rpc_kv_get_bench host port v1|v2 value_bytes ops key\n";
     return 2;
   }
   const size_t value_bytes = std::strtoull(argv[4], nullptr, 10);
@@ -39,7 +40,10 @@ int main(int argc, char** argv) {
       argv[1], static_cast<uint16_t>(std::atoi(argv[2])), options);
   const std::string value(value_bytes, 'v');
   minikv::Status s = client.Put(argv[6], value);
-  if (!s.ok()) { std::cerr << "seed Put: " << s.ToString() << '\n'; return 1; }
+  if (!s.ok()) {
+    std::cerr << "seed Put: " << s.ToString() << '\n';
+    return 1;
+  }
   std::string received;
   for (int i = 0; i < 10; ++i) {
     s = client.Get(argv[6], &received);
@@ -58,7 +62,8 @@ int main(int argc, char** argv) {
     s = client.Get(argv[6], &received);
     const auto end = std::chrono::steady_clock::now();
     if (!s.ok() || received != value) ++failures;
-    samples.push_back(std::chrono::duration<double, std::micro>(end - begin).count());
+    samples.push_back(
+        std::chrono::duration<double, std::micro>(end - begin).count());
   }
   const auto wall_end = std::chrono::steady_clock::now();
   const double cpu_ms = CpuMs() - cpu_start;
@@ -68,9 +73,9 @@ int main(int argc, char** argv) {
   rusage usage{};
   getrusage(RUSAGE_SELF, &usage);
   std::cout << argv[3] << ',' << value_bytes << ',' << ops << ',' << failures
-            << ',' << wall_ms << ',' << (ops * 1000.0 / wall_ms)
-            << ',' << Quantile(samples, 0.50) << ',' << Quantile(samples, 0.95)
-            << ',' << Quantile(samples, 0.99) << ',' << cpu_ms << ','
+            << ',' << wall_ms << ',' << (ops * 1000.0 / wall_ms) << ','
+            << Quantile(samples, 0.50) << ',' << Quantile(samples, 0.95) << ','
+            << Quantile(samples, 0.99) << ',' << cpu_ms << ','
             << usage.ru_maxrss << '\n';
   return failures == 0 ? 0 : 1;
 }

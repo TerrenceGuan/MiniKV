@@ -1,11 +1,3 @@
-#include "engine/coding.h"
-#include "engine/crc32c.h"
-#include "engine/db_impl.h"
-#include "engine/wal.h"
-#include "engine/write_batch.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -14,6 +6,14 @@
 #include <fstream>
 #include <string>
 #include <vector>
+
+#include "engine/coding.h"
+#include "engine/crc32c.h"
+#include "engine/db_impl.h"
+#include "engine/wal.h"
+#include "engine/write_batch.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -72,7 +72,7 @@ void MakeSixWriteFixture(const std::string& dir) {
       const std::string key = "k" + std::to_string(i);
       if (!db->Put(w, key, "v" + std::to_string(i)).ok()) ::_exit(21);
     }
-    // Bypass DB::Close. The six fsync calls completed before this exit.
+    // 绕过 DB::Close；退出前六次 fsync 均已完成。
     ::_exit(0);
   }
   int status = 0;
@@ -110,7 +110,10 @@ void CheckCorruption(const std::string& dir) {
   minikv::test::Log("  Open: " + s.ToString());
   CHECK(s.IsCorruption());
   CHECK(db == nullptr);
-  if (db) { db->Close().ok(); delete db; }
+  if (db) {
+    db->Close().ok();
+    delete db;
+  }
 }
 
 void TestPhysicalBoundaries(const std::string& root) {
@@ -124,14 +127,16 @@ void TestPhysicalBoundaries(const std::string& root) {
                     " record3=" + std::to_string(offsets[2]) +
                     " record6=" + std::to_string(offsets[5]));
 
-  auto run = [&](const std::string& name, const std::string& bytes,
-                 int keys, bool corruption) {
+  auto run = [&](const std::string& name, const std::string& bytes, int keys,
+                 bool corruption) {
     minikv::test::LogStep(name + " WAL bytes=" + std::to_string(bytes.size()));
     const std::string dir = root + "/" + name;
     CopyDb(source, dir);
     WriteBytes(dir + "/000001.log", bytes);
-    if (corruption) CheckCorruption(dir);
-    else CheckSixKeys(dir, keys);
+    if (corruption)
+      CheckCorruption(dir);
+    else
+      CheckSixKeys(dir, keys);
   };
 
   run("full_control", original, 6, false);
@@ -189,11 +194,18 @@ void CheckBatch(const std::string& dir, bool changed) {
   CHECK_OK(db->Get({}, "a", &value));
   CHECK_EQ(value, changed ? std::string("new") : std::string("old"));
   const auto b = db->Get({}, "b", &value);
-  if (changed) CHECK(b.IsNotFound());
-  else { CHECK_OK(b); CHECK_EQ(value, std::string("keep")); }
+  if (changed)
+    CHECK(b.IsNotFound());
+  else {
+    CHECK_OK(b);
+    CHECK_EQ(value, std::string("keep"));
+  }
   const auto c = db->Get({}, "c", &value);
-  if (changed) { CHECK_OK(c); CHECK_EQ(value, std::string("added")); }
-  else CHECK(c.IsNotFound());
+  if (changed) {
+    CHECK_OK(c);
+    CHECK_EQ(value, std::string("added"));
+  } else
+    CHECK(c.IsNotFound());
   CHECK_OK(db->Close());
   delete db;
 }
@@ -222,15 +234,16 @@ void TestBatchRecovery(const std::string& root) {
   CopyDb(source, malformed);
   std::string changed_count = bytes;
   minikv::EncodeFixed32(&changed_count[second + 8 + 8], 4);
-  const uint32_t length = minikv::DecodeFixed32(changed_count.data() + second + 4);
-  const uint32_t crc = minikv::crc32c::Value(changed_count.data() + second + 4,
-                                             4 + length);
+  const uint32_t length =
+      minikv::DecodeFixed32(changed_count.data() + second + 4);
+  const uint32_t crc =
+      minikv::crc32c::Value(changed_count.data() + second + 4, 4 + length);
   minikv::EncodeFixed32(&changed_count[second], minikv::crc32c::Mask(crc));
   WriteBytes(malformed + "/000001.log", changed_count);
   CheckCorruption(malformed);
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("WAL physical and WriteBatch recovery boundaries");

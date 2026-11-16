@@ -1,10 +1,5 @@
 #include "engine/db_impl.h"
 
-#include "engine/compaction.h"
-#include "engine/dbformat.h"
-#include "engine/filename.h"
-#include "engine/table.h"
-
 #include <algorithm>
 #include <cassert>
 #include <chrono>
@@ -13,12 +8,15 @@
 #include <new>
 #include <set>
 
+#include "engine/compaction.h"
+#include "engine/dbformat.h"
+#include "engine/filename.h"
+#include "engine/table.h"
+
 namespace minikv {
 
 DBImpl::DBImpl(const Options& options, std::string dbname)
-    : options_(options),
-      dbname_(std::move(dbname)),
-      env_(Env::Default()) {}
+    : options_(options), dbname_(std::move(dbname)), env_(Env::Default()) {}
 
 DBImpl::~DBImpl() {
   if (!closed_) {
@@ -27,7 +25,8 @@ DBImpl::~DBImpl() {
 }
 
 Status DBImpl::PersistManifest() {
-  // 普通状态变更沿用当前 tables_；flush / compaction 则用下面的显式列表先提交新视图。
+  // 普通状态变更沿用当前 tables_；flush / compaction
+  // 则用下面的显式列表先提交新视图。
   std::vector<uint64_t> numbers;
   numbers.reserve(tables_.size());
   for (const auto& t : tables_) {
@@ -39,7 +38,8 @@ Status DBImpl::PersistManifest() {
 Status DBImpl::PersistManifestWithTables(
     const std::vector<uint64_t>& table_numbers, uint64_t prev_log_number,
     ManifestSaveOutcome* outcome) {
-  // 先把“下一版文件集合”写进 MANIFEST，再更新内存中的 tables_，避免恢复时看见半套文件。
+  // 先把“下一版文件集合”写进 MANIFEST，再更新内存中的
+  // tables_，避免恢复时看见半套文件。
   VersionEdit edit;
   edit.next_file_number = next_file_number_;
   edit.last_sequence = last_sequence_;
@@ -47,7 +47,8 @@ Status DBImpl::PersistManifestWithTables(
   edit.prev_log_number = prev_log_number;
   edit.sst_numbers = table_numbers;
   ManifestSaveOutcome ignored;
-  return SaveManifest(env_, dbname_, edit, outcome != nullptr ? outcome : &ignored);
+  return SaveManifest(env_, dbname_, edit,
+                      outcome != nullptr ? outcome : &ignored);
 }
 
 Status DBImpl::RotateMemTableLog(uint64_t new_log_number) {
@@ -72,20 +73,22 @@ Status DBImpl::RotateMemTableLog(uint64_t new_log_number) {
     return s;
   }
   log_.reset(new WalWriter(std::move(file)));
-  // Persist the new WAL name before MANIFEST can reference it. A later
-  // MANIFEST directory sync alone does not establish this ordering if it fails.
+  // MANIFEST 引用新 WAL
+  // 前，先持久化其文件名；后续目录同步若失败，不能保证该顺序。
   s = log_->Sync();
   if (!s.ok()) return s;
   s = env_->SyncDir(dbname_);
   if (!s.ok()) return s;
   prev_log_number_ = old_log_number;
-  // 先公布“当前 WAL + 前一个 WAL”；只有 flush 安装 SST 后，前一个 WAL 才能退役。
+  // 先公布“当前 WAL + 前一个 WAL”；只有 flush 安装 SST 后，前一个 WAL
+  // 才能退役。
   return PersistManifest();
 }
 
 Status DBImpl::Open() {
   if (options_.write_buffer_size == 0) {
-    return Status::InvalidArgument("write_buffer_size must be greater than zero");
+    return Status::InvalidArgument(
+        "write_buffer_size must be greater than zero");
   }
   if (!options_.disable_auto_compaction && options_.compaction_trigger < 2) {
     return Status::InvalidArgument("compaction_trigger must be at least two");
@@ -130,8 +133,9 @@ Status DBImpl::Open() {
   }
   log_.reset(new WalWriter(std::move(file)));
 
-  // MANIFEST 还引用 prev WAL，说明上次可能在 flush 提交中途退出；Recover 已重放两份日志。
-  // 先把恢复出的数据 flush 并清掉这个槽位，再接收新写入，避免下一次轮换覆盖 prev WAL 编号。
+  // MANIFEST 还引用 prev WAL，说明上次可能在 flush 提交中途退出；Recover
+  // 已重放两份日志。 先把恢复出的数据 flush
+  // 并清掉这个槽位，再接收新写入，避免下一次轮换覆盖 prev WAL 编号。
   if (prev_log_number_ != 0 && mem_->ApproximateMemoryUsage() > 0) {
     imm_ = mem_;
     mem_ = new MemTable();
@@ -154,7 +158,8 @@ Status DBImpl::Open() {
 }
 
 Status DBImpl::Recover() {
-  // MANIFEST 是恢复入口：先恢复文件集合和序列号基线，再补回尚未进 SST 的 WAL 写入。
+  // MANIFEST 是恢复入口：先恢复文件集合和序列号基线，再补回尚未进 SST 的 WAL
+  // 写入。
   VersionEdit edit;
   bool found = false;
   Status s = LoadManifest(env_, dbname_, &edit, &found);
@@ -183,9 +188,9 @@ Status DBImpl::Recover() {
     next_file_number_ = 2;
     log_number_ = 1;
     last_sequence_ = 0;
-    // A fresh MANIFEST must never name a WAL that has not been made durable.
-    // No Open could have succeeded without a MANIFEST, so a leftover WAL in
-    // this branch is an uncommitted bootstrap artifact and may be replaced.
+    // 新 MANIFEST 不能引用尚未持久化的 WAL。
+    // 没有 MANIFEST 就不可能成功 Open，因此此分支残留的 WAL
+    // 可作为未提交的初始化产物替换。
     std::unique_ptr<WritableFile> bootstrap_file;
     s = env_->NewWritableFile(LogFileName(dbname_, log_number_),
                               &bootstrap_file);
@@ -203,12 +208,13 @@ Status DBImpl::Recover() {
     }
   }
 
-  // MANIFEST 记录的序号可能早于 WAL 尾部；取重放到的最大值，避免重启后复用序号。
+  // MANIFEST 记录的序号可能早于 WAL
+  // 尾部；取重放到的最大值，避免重启后复用序号。
   SequenceNumber max_seq = last_sequence_;
   SequenceNumber replayed_end = 0;
-  // WAL records must follow every version already installed in SST files.
-  // MANIFEST last_sequence is not this lower bound: it can include writes in
-  // the active WAL that arrived while an older MemTable was being flushed.
+  // WAL 记录序号必须晚于已安装 SST 中的所有版本。
+  // MANIFEST 的 last_sequence 并非该下界：它可能包含旧 MemTable
+  // 刷盘期间写入活动 WAL 的记录。
   for (const auto& table : tables_) {
     std::unique_ptr<Table::Iterator> it(table->NewIterator());
     for (it->SeekToFirst(); it->Valid(); it->Next()) {
@@ -231,11 +237,11 @@ Status DBImpl::Recover() {
   for (uint64_t number : logs) {
     const std::string log_path = LogFileName(dbname_, number);
     if (!env_->FileExists(log_path)) {
-      // Both current and previous WALs are MANIFEST references. Recreating
-      // either as empty can turn lost acknowledged writes into a silent OK.
+      // 当前及前一份 WAL 均被 MANIFEST
+      // 引用；将任一日志重建为空可能默默丢失已确认写入。
       return Status::Corruption(number == prev_log_number_
-          ? "referenced previous WAL is missing"
-          : "referenced current WAL is missing");
+                                    ? "referenced previous WAL is missing"
+                                    : "referenced current WAL is missing");
     }
 
     std::unique_ptr<SequentialFile> file;
@@ -258,8 +264,7 @@ Status DBImpl::Recover() {
       if (batch.Count() > 0) {
         const SequenceNumber first = batch.Sequence();
         const SequenceNumber limit = std::numeric_limits<uint64_t>::max() >> 8;
-        if (first == 0 || first > limit ||
-            batch.Count() - 1 > limit - first ||
+        if (first == 0 || first > limit || batch.Count() - 1 > limit - first ||
             first <= replayed_end) {
           return Status::Corruption("WAL sequence overlap or out of range");
         }
@@ -274,8 +279,8 @@ Status DBImpl::Recover() {
         max_seq = std::max(max_seq, end_seq);
       }
     }
-    // A partial tail is a valid recovery boundary, but appending behind it
-    // would hide later complete records on the next Open.
+    // 不完整尾部可作为恢复边界，但直接在其后追加会使下次 Open
+    // 看不到后续完整记录。
     if (number == log_number_ && reader.truncated_tail()) {
       s = env_->TruncateFile(log_path, reader.complete_offset());
       if (!s.ok()) return s;
@@ -290,8 +295,7 @@ void DBImpl::MaybeScheduleBackgroundWork() {
   if (shutting_down_ || !bg_error_.ok()) {
     return;
   }
-  const bool need =
-      (imm_ != nullptr) || NeedCompactionLocked();
+  const bool need = (imm_ != nullptr) || NeedCompactionLocked();
   if (need) {
     // 这里只发出调度信号；实际 I/O 由后台线程完成。
     bg_work_scheduled_ = true;
@@ -304,20 +308,19 @@ bool DBImpl::NeedCompactionLocked() const {
     return false;
   }
   std::vector<size_t> inputs;
-  return PickSizeTieredCompaction(tables_, options_.compaction_trigger, &inputs);
+  return PickSizeTieredCompaction(tables_, options_.compaction_trigger,
+                                  &inputs);
 }
 
 void DBImpl::BackgroundThreadMain() {
   std::unique_lock<std::mutex> lock(mutex_);
   while (true) {
     // 通知可能合并成一个布尔标志；醒来后按当前状态重新判断实际待办。
-    while (!shutting_down_ &&
-           (!bg_work_scheduled_ || !bg_error_.ok())) {
+    while (!shutting_down_ && (!bg_work_scheduled_ || !bg_error_.ok())) {
       cv_.wait(lock);
     }
-    // A failed/indeterminate version install is terminal for this instance.
-    // A stale scheduling flag must not start another compaction that could
-    // delete files needed by either possible MANIFEST version.
+    // 版本安装失败或结果不确定时，此实例进入终止状态。
+    // 旧调度标志不得触发可能删除任一 MANIFEST 版本所需文件的新压缩。
     if (!bg_error_.ok()) {
       bg_work_scheduled_ = false;
       cv_.notify_all();
@@ -366,8 +369,8 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
   const std::string fname = TableFileName(dbname_, sst_number);
   const auto hook = bg_hook_for_test_;
 
-  // 传入后台线程持有的 unique_lock，才能在构建文件时解锁、提交 tables_/MANIFEST 前再上锁。
-  // imm_ 已不可变，可在不持 DB 锁时遍历并做较慢的 SST 文件 I/O。
+  // 传入后台线程持有的 unique_lock，才能在构建文件时解锁、提交 tables_/MANIFEST
+  // 前再上锁。 imm_ 已不可变，可在不持 DB 锁时遍历并做较慢的 SST 文件 I/O。
   // 前台仍可读它、写新的 mem_；但不能替换 imm_，所以 mem_ 再满时写入方会等待。
   lock.unlock();
 
@@ -375,7 +378,8 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
   bool has_entries = false;
   {
     TableBuilder builder(env_, fname);
-    // MemTable 迭代器按 internal key 排序；SST 保留版本号和删除类型供后续读/合并使用。
+    // MemTable 迭代器按 internal key 排序；SST
+    // 保留版本号和删除类型供后续读/合并使用。
     std::unique_ptr<MemTable::Iterator> it(imm->NewIterator());
     it->SeekToFirst();
     while (it->Valid()) {
@@ -398,8 +402,8 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
     }
   }
   if (s.ok() && hook) hook("flush_sst_synced");
-  // The SST name must be durable before a new MANIFEST can reference it.
-  // A failure here leaves the previous MANIFEST and WAL as recovery sources.
+  // 新 MANIFEST 引用 SST 前，先持久化 SST 文件名；此处失败时，旧 MANIFEST 和
+  // WAL 仍是恢复来源。
   if (s.ok() && has_entries) s = env_->SyncDir(dbname_);
 
   lock.lock();
@@ -419,12 +423,14 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
     }
     new_tables.push_back(sst_number);
     // SST 已完整同步；先让 MANIFEST 引用它并清除 prev WAL，再删旧 WAL。
-    // 若 MANIFEST 写失败，保留 imm_ / prev WAL，让 DB 报错而不是丢掉唯一恢复副本。
+    // 若 MANIFEST 写失败，保留 imm_ / prev WAL，让 DB
+    // 报错而不是丢掉唯一恢复副本。
     ManifestSaveOutcome outcome = ManifestSaveOutcome::kNotInstalled;
-    s = PersistManifestWithTables(new_tables, /*prev_log_number=*/0, &outcome);
+    s = PersistManifestWithTables(
+        new_tables, /* 前一日志编号 prev_log_number= */ 0, &outcome);
     if (!s.ok()) {
-      // A renamed MANIFEST may already reference this SST even when SyncDir
-      // failed. Keep both the new SST and old WAL until recovery decides.
+      // 即使 SyncDir 失败，已重命名的 MANIFEST 也可能引用该
+      // SST；恢复判定前保留新 SST 和旧 WAL。
       if (outcome == ManifestSaveOutcome::kNotInstalled) {
         env_->DeleteFile(fname).ok();
       }
@@ -438,7 +444,7 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
       const std::string old_path = LogFileName(dbname_, obsolete_log);
       if (env_->FileExists(old_path)) {
         env_->DeleteFile(old_path).ok();
-        env_->SyncDir(dbname_).ok();//删文件后需要 sync 目录。
+        env_->SyncDir(dbname_).ok();  // 删文件后需要 sync 目录。
       }
     }
   }
@@ -467,7 +473,8 @@ Status DBImpl::CompactSizeTiered(std::unique_lock<std::mutex>& lock) {
   const std::string out_fname = TableFileName(dbname_, out_number);
   const auto hook = bg_hook_for_test_;
 
-  // 和 flush 一样，文件合并期间释放锁；后台线程独占 tables_ 的变更，输入对象不会被并发释放。
+  // 和 flush 一样，文件合并期间释放锁；后台线程独占 tables_
+  // 的变更，输入对象不会被并发释放。
   lock.unlock();
   Status s = CompactTables(env_, out_fname, inputs);
   std::unique_ptr<Table> out_table;
@@ -478,8 +485,7 @@ Status DBImpl::CompactSizeTiered(std::unique_lock<std::mutex>& lock) {
     }
   }
   if (s.ok() && hook) hook("compaction_sst_synced");
-  // Persist the new SST directory entry before publishing its name in the
-  // MANIFEST. On failure, only this unreferenced output is discarded.
+  // 在 MANIFEST 公布新 SST 名称前先持久化目录项；失败时只丢弃尚未被引用的输出。
   if (s.ok()) s = env_->SyncDir(dbname_);
   lock.lock();
 
@@ -529,8 +535,8 @@ Status DBImpl::CompactSizeTiered(std::unique_lock<std::mutex>& lock) {
 }
 
 // 为即将执行的 Write 留出可写 mem_。
-// 必须接收调用方的 unique_lock 引用：cv_.wait(lock) 会临时释放 Write 持有的 mutex，
-// 让后台线程完成 FlushImmTable；唤醒时重新持锁，并由循环重新检查条件。
+// 必须接收调用方的 unique_lock 引用：cv_.wait(lock) 会临时释放 Write 持有的
+// mutex， 让后台线程完成 FlushImmTable；唤醒时重新持锁，并由循环重新检查条件。
 Status DBImpl::MakeRoomForWrite(std::unique_lock<std::mutex>& lock) {
   while (true) {
     if (!bg_error_.ok()) {
@@ -546,7 +552,8 @@ Status DBImpl::MakeRoomForWrite(std::unique_lock<std::mutex>& lock) {
       // 醒来后 mem_ 用量和 imm_ 状态都可能已变，回到循环顶部重做判断。
       continue;
     }
-    // 当前表已满且 imm_ 空闲：先切日志并写入恢复元数据，再冻结旧 mem_、创建新 mem_。
+    // 当前表已满且 imm_ 空闲：先切日志并写入恢复元数据，再冻结旧 mem_、创建新
+    // mem_。
     const uint64_t new_log = next_file_number_++;
     Status s = RotateMemTableLog(new_log);
     if (!s.ok()) {
@@ -569,11 +576,10 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
     return Status::InvalidArgument("WAL record exceeds 64 MiB");
   }
 
-  // Allocate the largest possible group before publishing a pointer to this
-  // stack-owned Writer. An allocation failure after registration would leave
-  // Close waiting for a Writer that has already unwound.
-  const size_t max_writers = options_.enable_group_commit
-      ? options_.group_commit_max_writers : 1;
+  // 发布栈上 Writer 的指针前，先为最大组分配空间；
+  // 若注册后分配失败，Close 可能一直等待已退出的 Writer。
+  const size_t max_writers =
+      options_.enable_group_commit ? options_.group_commit_max_writers : 1;
   std::vector<PendingWriter*> group;
   try {
     group.reserve(max_writers);
@@ -599,9 +605,10 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
     if (!leader_active_ && !waiting_writers_.empty() &&
         waiting_writers_.front() == &writer) {
       leader_active_ = true;
-      const auto deadline = std::chrono::steady_clock::now() +
-          std::chrono::microseconds(options_.enable_group_commit
-                                        ? options_.group_commit_wait_us : 0);
+      const auto deadline =
+          std::chrono::steady_clock::now() +
+          std::chrono::microseconds(
+              options_.enable_group_commit ? options_.group_commit_wait_us : 0);
       bool deadline_seal = false;
       while (options_.enable_group_commit && !writer.done) {
         size_t bytes = 0;
@@ -625,7 +632,7 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
         }
         writers_cv_.wait_until(queue_lock, deadline);
       }
-      if (writer.done) continue;  // Close canceled the collecting group.
+      if (writer.done) continue;  // Close 已取消正在收集的组。
 
       group.clear();
       size_t bytes = 0;
@@ -653,9 +660,8 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
       try {
         result = ExecuteGroup(group, sync_required, &storage_error);
       } catch (const std::exception&) {
-        // Once a group has been sealed, storage may already have changed.
-        // Fail stop and complete every Writer instead of leaking live stack
-        // pointers in the sealed group.
+        // 组封口后存储可能已经变化；进入停止写入状态并完成所有 Writer，
+        // 避免封口组内遗留指向栈对象的指针。
         std::lock_guard<std::mutex> storage_lock(mutex_);
         if (bg_error_.ok()) {
           bg_error_ = Status::IOError("unexpected group execution exception");
@@ -713,7 +719,7 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
     end += count;
   }
 
-  // Pure validation must precede WAL rotation and MANIFEST updates.
+  // 纯校验必须先于 WAL 轮换和 MANIFEST 更新。
   s = MakeRoomForWrite(lock);
   if (!s.ok()) {
     if (bg_error_.ok()) bg_error_ = s;
@@ -721,9 +727,8 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
     return Status::IOError("not executed: " + s.ToString());
   }
 
-  // Each Writer keeps a separate physical WAL record. Any failure after the
-  // first append may still leave a replayable prefix, so the whole group
-  // receives an unknown outcome and this DB instance becomes fail-stop.
+  // 每个 Writer 保留独立的物理 WAL 记录；首次追加后的失败可能留下可回放前缀，
+  // 因此整组结果均为未知，此 DB 实例进入停止写入状态。
   for (PendingWriter* writer : group) {
     s = log_->AddRecord(writer->updates->Contents());
     if (!s.ok()) {
@@ -764,8 +769,8 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
     *storage_error = true;
     return Status::IOError("outcome unknown: " + s.ToString());
   }
-  // Get and the background worker share mutex_. Neither can observe a
-  // partially applied group; the published sequence advances exactly once.
+  // Get 与后台 Worker 共用
+  // mutex_，不会观察到只应用了一部分的组；公布的序号只前进一次。
   last_sequence_ = end;
   return Status::OK();
 }
@@ -801,13 +806,14 @@ Status DBImpl::GetFromTables(const Slice& user_key, std::string* value) {
     bool found = false;
     SequenceNumber sequence = 0;
     std::string candidate;
-    Status s = table->Get(user_key, last_sequence_, &candidate, &found,
-                          &sequence);
+    Status s =
+        table->Get(user_key, last_sequence_, &candidate, &found, &sequence);
     if (!s.ok() && !s.IsNotFound()) {
       // 只有 NotFound 表示正常的“本表无值/已删除”；损坏或 I/O 错误应直接上报。
       return s;
     }
-    // found=true + NotFound 代表本表命中 tombstone；它也要参与比较并可能压过旧 value。
+    // found=true + NotFound 代表本表命中 tombstone；它也要参与比较并可能压过旧
+    // value。
     if (found && (!any_found || sequence > best_sequence)) {
       any_found = true;
       best_sequence = sequence;
@@ -821,19 +827,20 @@ Status DBImpl::GetFromTables(const Slice& user_key, std::string* value) {
                                   : best_status;
 }
 
-Status DBImpl::Get(const ReadOptions& /*options*/, const Slice& key,
+Status DBImpl::Get(const ReadOptions& /* 读取选项 options */, const Slice& key,
                    std::string* value) {
   if (closing_fast_.load(std::memory_order_acquire))
     return Status::IOError("db is closing");
-  // GetFromTables 可能随机读 SST；当前锁覆盖整个读路径，所以磁盘读期间写请求也会等待。
+  // GetFromTables 可能随机读
+  // SST；当前锁覆盖整个读路径，所以磁盘读期间写请求也会等待。
   std::lock_guard<std::mutex> lock(mutex_);
   if (closing_fast_.load(std::memory_order_acquire))
     return Status::IOError("db is closing");
   if (closed_) {
     return Status::IOError("db is closed");
   }
-  // A failed WAL/Apply operation may have left uncommitted MemTable entries.
-  // Refuse reads in this instance until a fresh Open rebuilds valid state.
+  // WAL 或 Apply 失败后，MemTable 可能残留未提交条目；重新 Open
+  // 恢复有效状态前拒绝读取。
   if (!bg_error_.ok()) return bg_error_;
 
   // 本次读取以当前 last_sequence_ 为上界；并发写入不能让结果混入更晚版本。
@@ -879,8 +886,7 @@ void DBImpl::SetBackgroundPausedForTest(bool paused) {
   if (!paused) cv_.notify_all();
 }
 
-void DBImpl::SetBackgroundHookForTest(
-    std::function<void(const char*)> hook) {
+void DBImpl::SetBackgroundHookForTest(std::function<void(const char*)> hook) {
   std::lock_guard<std::mutex> lock(mutex_);
   bg_hook_for_test_ = std::move(hook);
 }
@@ -911,9 +917,8 @@ void DBImpl::SetApplyFailureForTest(size_t after_writers) {
 }
 
 Status DBImpl::Close() {
-  // Serialize multiple Close callers. Closing is published to the write
-  // coordinator before storage teardown, so no new Writer can enter while
-  // this call drains a sealed group and cancels unsealed requests.
+  // 串行化并发 Close；销毁存储前先向写协调器公布关闭状态，
+  // 清空已封口组及取消未封口请求期间，不再接纳新 Writer。
   std::lock_guard<std::mutex> close_call(close_call_mutex_);
   {
     std::unique_lock<std::mutex> queue_lock(writers_mutex_);
@@ -928,9 +933,8 @@ Status DBImpl::Close() {
     if (!group_executing_) leader_active_ = false;
     writers_cv_.notify_all();
   }
-  // A sealed Writer may be waiting for a paused immutable Flush. Release the
-  // coordinator lock before touching storage, then allow that Flush to finish
-  // before waiting for active Writers to drain.
+  // 已封口 Writer 可能正在等待暂停的 immutable Flush。
+  // 操作存储前先释放协调器锁，让 Flush 完成后再等待活动 Writer 退出。
   {
     std::lock_guard<std::mutex> lock(mutex_);
     bg_paused_for_test_ = false;
@@ -946,7 +950,8 @@ Status DBImpl::Close() {
       return close_result_;
     }
     // 等待已排队的 immutable flush / compaction；当前 mem_ 由活动 WAL 保护，
-    // 正常关闭不必把它强制转换成 SST。先离开此作用域再 join，避免后台线程等同一把锁。
+    // 正常关闭不必把它强制转换成 SST。先离开此作用域再
+    // join，避免后台线程等同一把锁。
     MaybeScheduleBackgroundWork();
     while (bg_error_.ok() &&
            (imm_ != nullptr || bg_work_scheduled_ || NeedCompactionLocked())) {
@@ -1000,4 +1005,4 @@ Status DB::Open(const Options& options, const std::string& name, DB** dbptr) {
   return Status::OK();
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

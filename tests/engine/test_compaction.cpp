@@ -1,3 +1,5 @@
+#include <string>
+
 #include "engine/compaction.h"
 #include "engine/db_impl.h"
 #include "engine/dbformat.h"
@@ -6,8 +8,6 @@
 #include "engine/version_edit.h"
 #include "minikv/db.h"
 #include "tests/testharness.h"
-
-#include <string>
 
 namespace {
 
@@ -23,13 +23,15 @@ void CleanupDbDir(const std::string& dbname) {
   }
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
-  minikv::test::LogSection("TEST SUITE: test_compaction (小节 S8 · Size-Tiered)");
+  minikv::test::LogSection(
+      "TEST SUITE: test_compaction (小节 S8 · Size-Tiered)");
 
   {
-    minikv::test::LogStep("unit: SizeTierBucket is monotonic for growing sizes");
+    minikv::test::LogStep(
+        "unit: SizeTierBucket is monotonic for growing sizes");
     CHECK(minikv::SizeTierBucket(100) <= minikv::SizeTierBucket(10000));
     CHECK(minikv::SizeTierBucket(10000) <= minikv::SizeTierBucket(1000000));
   }
@@ -83,7 +85,8 @@ int main() {
   CHECK_EQ(value,
            std::string("value-01199-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"));
 
-  minikv::test::LogStep("reopen after compaction; MANIFEST must load merged SSTs");
+  minikv::test::LogStep(
+      "reopen after compaction; MANIFEST must load merged SSTs");
   CHECK_OK(db->Close());
   delete db;
   db = nullptr;
@@ -98,15 +101,15 @@ int main() {
   minikv::test::LogStep(
       "newer SST remains authoritative when older files are compacted later");
   {
-    const std::string ordered = minikv::test::MakeTestDir("compaction_versions");
+    const std::string ordered =
+        minikv::test::MakeTestDir("compaction_versions");
     CleanupDbDir(ordered);
     std::vector<std::unique_ptr<minikv::Table>> old_tables;
     for (uint64_t number = 2; number <= 5; ++number) {
       const std::string path = minikv::TableFileName(ordered, number);
       minikv::TableBuilder builder(minikv::Env::Default(), path);
       std::string ikey;
-      minikv::AppendInternalKey(&ikey, "shared", number,
-                                minikv::kTypeValue);
+      minikv::AppendInternalKey(&ikey, "shared", number, minikv::kTypeValue);
       builder.Add(ikey, "old-" + std::to_string(number));
       CHECK_OK(builder.Finish());
       std::unique_ptr<minikv::Table> table;
@@ -131,8 +134,8 @@ int main() {
     edit.last_sequence = 10;
     edit.log_number = 1;
     edit.sst_numbers = {6, 7};
-    // This hand-built fixture must satisfy the recovery contract: a
-    // MANIFEST-referenced WAL exists even when it has no records.
+    // 手工构造的夹具必须满足恢复合同：MANIFEST 引用的 WAL
+    // 即使没有记录也必须存在。
     std::unique_ptr<minikv::WritableFile> empty_log;
     CHECK_OK(minikv::Env::Default()->NewWritableFile(
         minikv::LogFileName(ordered, edit.log_number), &empty_log));

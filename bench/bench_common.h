@@ -220,5 +220,5 @@ class SimpleWalMapStore {
   std::unique_ptr<WritableFile> file_;
 };
 
-}  // namespace bench
-}  // namespace minikv
+}  // 命名空间 bench
+}  // 命名空间 minikv

@@ -1,11 +1,11 @@
 #pragma once
 
-#include "minikv/slice.h"
-#include "minikv/status.h"
-
 #include <cstdint>
 #include <memory>
 #include <string>
+
+#include "minikv/slice.h"
+#include "minikv/status.h"
 
 namespace minikv {
 
@@ -45,8 +45,7 @@ class Env {
   virtual Status NewSequentialFile(const std::string& fname,
                                    std::unique_ptr<SequentialFile>* result) = 0;
   virtual Status NewRandomAccessFile(
-      const std::string& fname,
-      std::unique_ptr<RandomAccessFile>* result) = 0;
+      const std::string& fname, std::unique_ptr<RandomAccessFile>* result) = 0;
   virtual Status NewWritableFile(const std::string& fname,
                                  std::unique_ptr<WritableFile>* result) = 0;
   virtual Status NewAppendableFile(const std::string& fname,
@@ -58,11 +57,11 @@ class Env {
   virtual Status TruncateFile(const std::string& fname, uint64_t size) = 0;
   virtual Status RenameFile(const std::string& src,
                             const std::string& target) = 0;
-  // Sync directory metadata after creating, renaming, or deleting durable files.
+  // 创建、重命名或删除持久化文件后，同步目录元数据。
   virtual Status SyncDir(const std::string& dirname) = 0;
   virtual Status DeleteFile(const std::string& fname) = 0;
   virtual Status CreateDir(const std::string& name) = 0;
   virtual bool FileIsDirectory(const std::string& name) = 0;
 };
 
-}  // namespace minikv
+}  // 命名空间 minikv

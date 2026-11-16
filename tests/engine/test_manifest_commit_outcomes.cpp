@@ -1,9 +1,9 @@
-#include "engine/version_edit.h"
-#include "tests/testharness.h"
-
 #include <filesystem>
 #include <memory>
 #include <string>
+
+#include "engine/version_edit.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -82,12 +82,10 @@ class FaultEnv : public minikv::Env {
   bool FileExists(const std::string& path) override {
     return delegate_->FileExists(path);
   }
-  minikv::Status GetFileSize(const std::string& path,
-                             uint64_t* size) override {
+  minikv::Status GetFileSize(const std::string& path, uint64_t* size) override {
     return delegate_->GetFileSize(path, size);
   }
-  minikv::Status TruncateFile(const std::string& path,
-                              uint64_t size) override {
+  minikv::Status TruncateFile(const std::string& path, uint64_t size) override {
     return delegate_->TruncateFile(path, size);
   }
   minikv::Status RenameFile(const std::string& src,
@@ -144,8 +142,7 @@ void CheckCase(const std::string& name, Fault fault, bool after_rename) {
   CHECK_OK(minikv::SaveManifest(real, dir, OldEdit()));
 
   FaultEnv env(fault);
-  minikv::ManifestSaveOutcome outcome =
-      minikv::ManifestSaveOutcome::kInstalled;
+  minikv::ManifestSaveOutcome outcome = minikv::ManifestSaveOutcome::kInstalled;
   const auto status = minikv::SaveManifest(&env, dir, NewEdit(), &outcome);
   minikv::test::Log("  " + name + ": " + status.ToString());
   if (fault == Fault::kNone) {
@@ -154,22 +151,22 @@ void CheckCase(const std::string& name, Fault fault, bool after_rename) {
   } else {
     CHECK(status.IsIOError());
     CHECK(outcome == (after_rename || fault == Fault::kRename
-                         ? minikv::ManifestSaveOutcome::kIndeterminate
-                         : minikv::ManifestSaveOutcome::kNotInstalled));
+                          ? minikv::ManifestSaveOutcome::kIndeterminate
+                          : minikv::ManifestSaveOutcome::kNotInstalled));
   }
 
   minikv::VersionEdit visible;
   bool found = false;
   CHECK_OK(minikv::LoadManifest(real, dir, &visible, &found));
   CHECK(found);
-  const auto expected = after_rename || fault == Fault::kNone
-                            ? NewEdit() : OldEdit();
+  const auto expected =
+      after_rename || fault == Fault::kNone ? NewEdit() : OldEdit();
   CHECK_EQ(visible.log_number, expected.log_number);
   CHECK_EQ(visible.prev_log_number, expected.prev_log_number);
   CHECK_EQ(visible.sst_numbers.size(), expected.sst_numbers.size());
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("MANIFEST commit outcome classification");

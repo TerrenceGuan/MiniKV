@@ -136,7 +136,7 @@ minikv::bench::RunStats BenchCluster(const std::string& dir, uint32_t shards,
   return st;
 }
 
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   int ops = 2000;

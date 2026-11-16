@@ -1,8 +1,8 @@
-"""Measure fresh and reusable KV connections at 1/8/32/128 workers.
+"""测量 1/8/32/128 客户端并发下新建与复用 KV 连接的表现。
 
-Usage: python3 run_rpc_connection_matrix.py OLD_SERVER NEW_SERVER BENCH OUTPUT_DIR
+用法：python3 run_rpc_connection_matrix.py OLD_SERVER NEW_SERVER BENCH OUTPUT_DIR
        [TARGET_OPS] [DURATION_MS] [SIZES_CSV]
-The output directory must remain available until the process finishes.
+运行结束前，输出目录必须保持可用。
 """
 
 import csv

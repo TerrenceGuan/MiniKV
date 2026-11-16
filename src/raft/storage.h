@@ -25,7 +25,7 @@ class RaftStorageInterface {
   virtual Status SaveSnapshot(const Snapshot& snapshot) = 0;
 };
 
-// File-backed implementation of the Raft persistence interface.
+// 基于文件的 Raft 持久化接口实现。
 class RaftStorage : public RaftStorageInterface {
  public:
   explicit RaftStorage(std::string dir);
@@ -53,5 +53,5 @@ class RaftStorage : public RaftStorageInterface {
   std::string dir_;
 };
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

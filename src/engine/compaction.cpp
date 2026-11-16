@@ -1,12 +1,12 @@
 #include "engine/compaction.h"
 
-#include "engine/dbformat.h"
-#include "engine/filename.h"
-
 #include <algorithm>
 #include <functional>
 #include <map>
 #include <queue>
+
+#include "engine/dbformat.h"
+#include "engine/filename.h"
 
 namespace minikv {
 
@@ -24,8 +24,7 @@ int SizeTierBucket(uint64_t file_size) {
 }
 
 bool PickSizeTieredCompaction(const std::vector<std::unique_ptr<Table>>& tables,
-                              size_t trigger,
-                              std::vector<size_t>* inputs) {
+                              size_t trigger, std::vector<size_t>* inputs) {
   inputs->clear();
   if (tables.size() < trigger) {
     return false;
@@ -60,7 +59,7 @@ struct HeapItem {
   }
 };
 
-}  // namespace
+}  // 命名空间
 
 Status CompactTables(Env* env, const std::string& output_fname,
                      const std::vector<Table*>& inputs) {
@@ -96,9 +95,9 @@ Status CompactTables(Env* env, const std::string& output_fname,
 
     const Slice ikey = top.it->key();
     const Slice ukey = ExtractUserKey(ikey);
-    // internal key 让同一用户 key 的最大 sequence 先到；跳过后续旧版本，tombstone 仍保留。
-    const bool drop =
-        has_last && ukey.compare(Slice(last_user_key)) == 0;
+    // 内部键 让同一用户 key 的最大 sequence 先到；跳过后续旧版本，tombstone
+    // 仍保留。
+    const bool drop = has_last && ukey.compare(Slice(last_user_key)) == 0;
     if (!drop) {
       builder.Add(ikey, top.it->value());
       last_user_key.assign(ukey.data(), ukey.size());
@@ -121,4 +120,4 @@ Status CompactTables(Env* env, const std::string& output_fname,
   return builder.Finish();
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

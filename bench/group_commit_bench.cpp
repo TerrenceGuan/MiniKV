@@ -1,6 +1,3 @@
-#include "engine/db_impl.h"
-#include "minikv/db.h"
-
 #include <unistd.h>
 
 #include <algorithm>
@@ -15,6 +12,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "engine/db_impl.h"
+#include "minikv/db.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -32,11 +32,12 @@ bool IsWalFd(int fd) {
 
 double Percentile(const std::vector<double>& sorted, double p) {
   if (sorted.empty()) return 0;
-  const size_t index = static_cast<size_t>(
-      std::ceil(p * static_cast<double>(sorted.size()))) - 1;
+  const size_t index =
+      static_cast<size_t>(std::ceil(p * static_cast<double>(sorted.size()))) -
+      1;
   return sorted[std::min(index, sorted.size() - 1)];
 }
-}  // namespace
+}  // 命名空间
 
 extern "C" int __real_fsync(int fd);
 extern "C" int __wrap_fsync(int fd) {
@@ -46,15 +47,16 @@ extern "C" int __wrap_fsync(int fd) {
 
 int main(int argc, char** argv) {
   if (argc != 5) {
-    std::cerr << "usage: minikv_group_commit_bench mode threads ops_per_thread wait_us\n";
+    std::cerr << "usage: minikv_group_commit_bench mode threads ops_per_thread "
+                 "wait_us\n";
     return 2;
   }
   const std::string mode = argv[1];
   const int threads = std::atoi(argv[2]);
   const int ops = std::atoi(argv[3]);
   const int wait_us = std::atoi(argv[4]);
-  if ((mode != "single" && mode != "group") ||
-      threads < 1 || threads > 128 || ops < 1 || wait_us < 0) {
+  if ((mode != "single" && mode != "group") || threads < 1 || threads > 128 ||
+      ops < 1 || wait_us < 0) {
     std::cerr << "invalid arguments\n";
     return 2;
   }
@@ -64,8 +66,8 @@ int main(int argc, char** argv) {
                                ? "/tmp/minikv_group_commit_bench"
                                : "testdata";
   fs::create_directories(root);
-  const std::string dir = root + "/bench_gc_" + mode + "_t" +
-                          std::to_string(threads);
+  const std::string dir =
+      root + "/bench_gc_" + mode + "_t" + std::to_string(threads);
   fs::remove_all(dir);
   minikv::Options options;
   options.sync = true;
@@ -96,12 +98,15 @@ int main(int argc, char** argv) {
       ++ready;
       while (!go.load()) std::this_thread::yield();
       for (int i = 0; i < ops; ++i) {
-        const std::string key = "key-" + std::to_string(t) + "-" +
-                                std::to_string(i);
+        const std::string key =
+            "key-" + std::to_string(t) + "-" + std::to_string(i);
         const auto begin = std::chrono::steady_clock::now();
         const auto s = db->Put({}, key, value);
         const auto end = std::chrono::steady_clock::now();
-        if (!s.ok()) { ++failed; break; }
+        if (!s.ok()) {
+          ++failed;
+          break;
+        }
         local.push_back(
             std::chrono::duration<double, std::micro>(end - begin).count());
       }
@@ -121,7 +126,8 @@ int main(int argc, char** argv) {
   const auto close_end = std::chrono::steady_clock::now();
   delete db;
   if (failed.load() != 0 || !status.ok()) {
-    std::cerr << "writes failed=" << failed << " close=" << status.ToString() << "\n";
+    std::cerr << "writes failed=" << failed << " close=" << status.ToString()
+              << "\n";
     return 1;
   }
 
@@ -131,8 +137,8 @@ int main(int argc, char** argv) {
   std::sort(latencies.begin(), latencies.end());
   const double elapsed_ms =
       std::chrono::duration<double, std::milli>(end - begin).count();
-  const double cpu_ms = 1000.0 * static_cast<double>(cpu_end - cpu_begin) /
-                        CLOCKS_PER_SEC;
+  const double cpu_ms =
+      1000.0 * static_cast<double>(cpu_end - cpu_begin) / CLOCKS_PER_SEC;
   const uint64_t wal_bytes = fs::file_size(dir + "/000001.log");
   const double ops_s = 1000.0 * latencies.size() / elapsed_ms;
   minikv::DB* reopened = nullptr;
@@ -144,11 +150,11 @@ int main(int argc, char** argv) {
     return 1;
   }
   const double recovery_ms =
-      std::chrono::duration<double, std::milli>(
-          recovery_end - recovery_begin).count();
+      std::chrono::duration<double, std::milli>(recovery_end - recovery_begin)
+          .count();
   const double close_ms =
-      std::chrono::duration<double, std::milli>(
-          close_end - close_begin).count();
+      std::chrono::duration<double, std::milli>(close_end - close_begin)
+          .count();
   const auto reopen_close = reopened->Close();
   delete reopened;
   if (!reopen_close.ok()) {
@@ -158,10 +164,10 @@ int main(int argc, char** argv) {
   std::cout << mode << "," << threads << "," << ops << "," << wait_us << ","
             << latencies.size() << "," << elapsed_ms << "," << cpu_ms << ","
             << ops_s << "," << Percentile(latencies, 0.50) << ","
-            << Percentile(latencies, 0.95) << ","
-            << Percentile(latencies, 0.99) << "," << fsyncs << ","
-            << wal_bytes << ","
-            << (fsyncs == 0 ? 0.0 : static_cast<double>(latencies.size()) / fsyncs)
+            << Percentile(latencies, 0.95) << "," << Percentile(latencies, 0.99)
+            << "," << fsyncs << "," << wal_bytes << ","
+            << (fsyncs == 0 ? 0.0
+                            : static_cast<double>(latencies.size()) / fsyncs)
             << "," << groups.groups << "," << groups.max_writers << ","
             << groups.deadline_seals << "," << close_ms << "," << recovery_ms
             << "\n";

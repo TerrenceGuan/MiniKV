@@ -19,5 +19,5 @@ inline uint32_t Unmask(uint32_t masked) {
   return (rot >> 17) | (rot << 15);
 }
 
-}  // namespace crc32c
-}  // namespace minikv
+}  // 命名空间 crc32c
+}  // 命名空间 minikv

@@ -8,11 +8,11 @@ namespace minikv {
 namespace rpc {
 
 // 帧： [len:u32 LE][payload]
-// payload： [magic:u32][version:u16][type:u16][request_id:u64][body...]
-constexpr uint32_t kRpcMagic = 0x314b564d;  // 'MVK1' LE
+// payload 布局：[magic:u32][version:u16][type:u16][request_id:u64][body...]
+constexpr uint32_t kRpcMagic = 0x314b564d;  // 小端格式的 'MVK1'
 constexpr uint16_t kRpcVersion = 1;
 constexpr uint16_t kRpcVersion2 = 2;
-constexpr size_t kRpcHeaderSize = 4 + 2 + 2 + 8;  // 16
+constexpr size_t kRpcHeaderSize = 4 + 2 + 2 + 8;  // 消息头长度为 16 字节
 constexpr size_t kRpcMaxPayload = 16 * 1024 * 1024;
 constexpr size_t kRpcMaxLogicalBody = 64 * 1024 * 1024;
 constexpr size_t kRpcMaxLogicalPayload = kRpcHeaderSize + kRpcMaxLogicalBody;
@@ -29,7 +29,7 @@ enum class MsgType : uint16_t {
   kKvDeleteReq = 14,
   kKvDeleteResp = 15,
 
-  // Raft
+  // Raft 协议消息 协议消息
   kRaftRequestVoteReq = 20,
   kRaftRequestVoteResp = 21,
   kRaftAppendEntriesReq = 22,
@@ -62,7 +62,7 @@ struct KvPutReq {
 };
 
 struct KvPutResp {
-  int32_t code = 0;  // 0=OK
+  int32_t code = 0;  // 0 为成功
   std::string message;
 };
 
@@ -71,7 +71,7 @@ struct KvGetReq {
 };
 
 struct KvGetResp {
-  int32_t code = 0;  // 0=OK, 1=NotFound
+  int32_t code = 0;  // 0 为成功，1 为未找到
   std::string value;
   std::string message;
 };
@@ -129,5 +129,5 @@ struct RaftInstallSnapshotResp {
   uint8_t success = 0;
 };
 
-}  // namespace rpc
-}  // namespace minikv
+}  // 命名空间 rpc
+}  // 命名空间 minikv

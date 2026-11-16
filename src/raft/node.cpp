@@ -67,7 +67,7 @@ Status EncodeSnapshotEnvelope(const std::set<NodeId>& old_voters,
                               const std::string& state_data,
                               std::string* output) {
   output->clear();
-  PutFixed32(output, 0x52535031);  // RSP1
+  PutFixed32(output, 0x52535031);  // RSP1 格式标记
   PutFixed32(output, static_cast<uint32_t>(old_voters.size()));
   for (NodeId id : old_voters) PutFixed64(output, id);
   PutFixed32(output, static_cast<uint32_t>(new_voters.size()));
@@ -107,7 +107,7 @@ Status DecodeSnapshotEnvelope(const std::string& input_data,
   return Status::OK();
 }
 
-}  // namespace
+}  // 命名空间
 
 RaftNode::RaftNode(RaftConfig config, RaftTransport* transport,
                    RaftStorageInterface* storage)
@@ -117,7 +117,7 @@ RaftNode::RaftNode(RaftConfig config, RaftTransport* transport,
   voters_old_.insert(config_.peers.begin(), config_.peers.end());
   initial_voters_ = voters_old_;
   last_now_ms_ = 0;
-  ResetElectionDeadline(/*now_ms=*/0);
+  ResetElectionDeadline(/* 当前毫秒 now_ms= */0);
 }
 
 Status RaftNode::InitStorage() {
@@ -248,8 +248,7 @@ Status RaftNode::SetStateMachine(StateMachine* state_machine) {
     s = state_machine_->RestoreSnapshot(state_data);
     if (!s.ok()) return s;
   }
-  // Replaying the committed prefix makes a replaced or empty state-machine
-  // store reconstructible. StateMachine::Apply is required to be idempotent.
+  // 回放已提交前缀可重建被替换或为空的状态机存储；StateMachine::Apply 必须幂等。
   last_applied_ = log_base_index_;
   return MaybeApply();
 }
@@ -321,8 +320,7 @@ Status RaftNode::ChangeMembership(const std::vector<NodeId>& voters) {
   }
 
   if (!resume_joint) {
-    // Bring newly added replicas up to the current log before their votes are
-    // required by the joint quorum.
+    // 联合多数派需要新副本投票之前，先让它们追上当前日志。
     for (NodeId id : target) {
       if (id == config_.id || old_voters.count(id) != 0) continue;
       bool caught_up = false;
@@ -373,7 +371,7 @@ Status RaftNode::ChangeMembership(const std::vector<NodeId>& voters) {
   if (!s.ok()) return s;
   {
     std::lock_guard<std::mutex> lock(mu_);
-    if (!IsVoter(config_.id)) BecomeFollower(current_term_, /*leader=*/0);
+    if (!IsVoter(config_.id)) BecomeFollower(current_term_, /* 领导者 leader= */0);
   }
   return Status::OK();
 }
@@ -390,7 +388,7 @@ void RaftNode::SetElectionDeadlineForTest(uint64_t deadline_ms) {
 
 void RaftNode::StepDownForTest(Term term) {
   std::lock_guard<std::mutex> lock(mu_);
-  BecomeFollower(term, /*leader=*/0);
+  BecomeFollower(term, /* 领导者 leader= */0);
   ResetElectionDeadline(last_now_ms_);
 }
 
@@ -540,7 +538,7 @@ void RaftNode::BecomeFollower(Term term, NodeId leader) {
     dirty = true;
   } else {
     current_term_ = term;
-    // A node must never clear its vote within the same term.
+    // 节点在同一任期内绝不能清除投票记录。
   }
   role_ = Role::kFollower;
   leader_id_ = leader;
@@ -603,8 +601,7 @@ Status RaftNode::MaybeApply() {
 }
 
 Status RaftNode::MaybeAdvanceCommit() {
-  // A previous Apply may have failed after commit_index_ advanced. Always
-  // finish that committed prefix before considering newer entries.
+  // commit_index_ 前进后，上次 Apply 仍可能失败；处理新条目前须完成该已提交前缀。
   if (last_applied_ < commit_index_) {
     Status s = MaybeApply();
     if (!s.ok()) return s;
@@ -672,9 +669,8 @@ Status RaftNode::ConfirmLeadership() {
     std::lock_guard<std::mutex> lock(mu_);
     if (role_ != Role::kLeader) return Status::InvalidArgument("not leader");
     if (!storage_error_.ok()) return storage_error_;
-    // A quorum heartbeat alone does not make entries from older terms
-    // committable. Add an internal no-op once per leadership term so a read
-    // after election is ordered behind every previously committed entry.
+    // 多数派心跳不能单独使旧任期条目可提交。
+    // 每个领导任期加入一次内部空操作，使选举后的读排在此前已提交条目之后。
     if (TermAt(LastLogIndexUnlocked()) != current_term_) {
       entries_.push_back(LogEntry{current_term_, std::string()});
       Status persist = PersistLogUnlocked();
@@ -762,7 +758,7 @@ void RaftNode::StartElection(uint64_t now_ms) {
     }
     std::lock_guard<std::mutex> lock(mu_);
     if (resp.term > current_term_) {
-      BecomeFollower(resp.term, /*leader=*/0);
+      BecomeFollower(resp.term, /* 领导者 leader= */0);
       ResetElectionDeadline(now_ms);
       return;
     }
@@ -847,7 +843,7 @@ bool RaftNode::ReplicateTo(NodeId peer) {
     {
       std::lock_guard<std::mutex> lock(mu_);
       if (snapshot_resp.term > current_term_) {
-        BecomeFollower(snapshot_resp.term, /*leader=*/0);
+        BecomeFollower(snapshot_resp.term, /* 领导者 leader= */0);
         ResetElectionDeadline(last_now_ms_);
         return false;
       }
@@ -866,7 +862,7 @@ bool RaftNode::ReplicateTo(NodeId peer) {
 
   std::lock_guard<std::mutex> lock(mu_);
   if (resp.term > current_term_) {
-    BecomeFollower(resp.term, /*leader=*/0);
+    BecomeFollower(resp.term, /* 领导者 leader= */0);
     ResetElectionDeadline(last_now_ms_);
     return false;
   }
@@ -898,7 +894,7 @@ rpc::RaftRequestVoteResp RaftNode::OnRequestVote(const rpc::RaftRequestVoteReq& 
     return resp;
   }
   if (req.term > current_term_) {
-    BecomeFollower(req.term, /*leader=*/0);
+    BecomeFollower(req.term, /* 领导者 leader= */0);
     if (!storage_error_.ok()) {
       resp.term = current_term_;
       return resp;
@@ -943,9 +939,8 @@ rpc::RaftAppendEntriesResp RaftNode::OnAppendEntries(
     leader_id_ = req.leader_id;
     current_term_ = req.term;
   }
-  // Once durable state has failed, this process must not acknowledge later
-  // requests from memory alone. A restart is required to reload a known-good
-  // durable prefix.
+  // 持久化状态失败后，进程不得仅凭内存确认后续请求；
+  // 必须重启并加载已知有效的持久化前缀。
   if (!storage_error_.ok()) {
     resp.term = current_term_;
     return resp;
@@ -999,8 +994,7 @@ rpc::RaftAppendEntriesResp RaftNode::OnAppendEntries(
     commit_index_ =
         std::min(req.leader_commit, LastLogIndexUnlocked());
   }
-  // Apply can fail independently of log persistence. Retry an unapplied
-  // committed suffix on every heartbeat instead of acknowledging it as done.
+  // Apply 可能在日志持久化成功后独立失败；每次心跳重试未应用的已提交后缀。
   if (last_applied_ < commit_index_) {
     Status apply = MaybeApply();
     if (!apply.ok()) {
@@ -1089,5 +1083,5 @@ rpc::RaftInstallSnapshotResp RaftNode::OnInstallSnapshot(
   return resp;
 }
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

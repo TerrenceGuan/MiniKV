@@ -52,7 +52,7 @@ KvCommand::Kind KvCommand::Parse(const std::string& cmd, std::string* key,
 
 KvStateMachine::KvStateMachine(DB* db) : db_(db) {}
 
-Status KvStateMachine::Apply(LogIndex /*index*/, Term /*term*/,
+Status KvStateMachine::Apply(LogIndex /* 日志索引 index */, Term /* 任期 term */,
                              const std::string& command) {
   if (db_ == nullptr) {
     return Status::InvalidArgument("null db");
@@ -61,10 +61,10 @@ Status KvStateMachine::Apply(LogIndex /*index*/, Term /*term*/,
   std::string value;
   const KvCommand::Kind k = KvCommand::Parse(command, &key, &value);
   WriteOptions w;
-  // Raft records last_applied only after this durable write succeeds.
+  // Raft 协议消息 协议消息 records last_applied only after this durable write succeeds.
   w.sync = true;
   if (command.empty()) {
-    return Status::OK();  // Raft leadership/read barrier.
+    return Status::OK();  // Raft 协议消息 协议消息 leadership/read barrier.
   }
   if (k == KvCommand::Kind::kPut) {
     Status s = db_->Put(w, key, value);
@@ -82,7 +82,7 @@ Status KvStateMachine::Apply(LogIndex /*index*/, Term /*term*/,
 Status KvStateMachine::CreateSnapshot(std::string* data) {
   if (data == nullptr) return Status::InvalidArgument("null snapshot output");
   data->clear();
-  PutFixed32(data, 0x4b565331);  // KVS1
+  PutFixed32(data, 0x4b565331);  // KVS1 格式标记
   PutFixed32(data, static_cast<uint32_t>(state_.size()));
   for (const auto& item : state_) {
     data->push_back(item.second.deleted ? 1 : 0);
@@ -130,5 +130,5 @@ Status KvStateMachine::RestoreSnapshot(const std::string& data) {
   return Status::OK();
 }
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

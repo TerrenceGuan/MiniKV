@@ -1,17 +1,17 @@
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
 #include "engine/db_impl.h"
 #include "engine/filename.h"
 #include "engine/version_edit.h"
 #include "minikv/db.h"
 #include "tests/testharness.h"
-
-#include <sys/stat.h>
-#include <unistd.h>
-
-#include <atomic>
-#include <fstream>
-#include <filesystem>
-#include <string>
-#include <vector>
 
 namespace fs = std::filesystem;
 namespace {
@@ -20,7 +20,7 @@ std::atomic<bool> arm_directory_sync_failure{false};
 std::atomic<int> target_directory_syncs_to_skip{0};
 std::atomic<bool> directory_sync_failed{false};
 std::atomic<bool> compaction_manifest_detected{false};
-std::atomic<int> mode{0};  // 1 = Flush hook, 2 = Compaction rename transition
+std::atomic<int> mode{0};  // 1 为 Flush 钩子，2 为 Compaction 重命名阶段
 std::vector<uint64_t> old_ssts_at_rename;
 std::vector<uint64_t> new_ssts_at_rename;
 std::vector<uint64_t> manifest_ssts_at_failed_sync;
@@ -45,7 +45,7 @@ std::vector<uint64_t> ReadSsts(const std::string& path) {
 }
 
 bool IsTargetDirectory(int fd) {
-  struct stat st {};
+  struct stat st{};
   if (::fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
   char link_name[64];
   std::snprintf(link_name, sizeof(link_name), "/proc/self/fd/%d", fd);
@@ -57,7 +57,7 @@ bool IsTargetDirectory(int fd) {
          std::string::npos;
 }
 
-}  // namespace
+}  // 命名空间
 
 extern "C" int __real_fsync(int fd);
 extern "C" int __real_rename(const char* src, const char* dst);
@@ -95,8 +95,7 @@ extern "C" int __wrap_fsync(int fd) {
           ReadSsts(std::string(target) + "/MANIFEST");
       for (const auto& entry : fs::directory_iterator(target)) {
         if (entry.path().extension() == ".sst")
-          sst_files_at_failed_sync.push_back(
-              entry.path().filename().string());
+          sst_files_at_failed_sync.push_back(entry.path().filename().string());
       }
     }
     arm_directory_sync_failure = false;
@@ -112,8 +111,8 @@ void TestFlush() {
   arm_directory_sync_failure = false;
   target_directory_syncs_to_skip = 0;
   directory_sync_failed = false;
-  const std::string dir = "testdata/manifest_indeterminate_flush_" +
-                          std::to_string(::getpid());
+  const std::string dir =
+      "testdata/manifest_indeterminate_flush_" + std::to_string(::getpid());
   fs::remove_all(dir);
   fs::create_directories(dir);
 
@@ -129,8 +128,8 @@ void TestFlush() {
 
   int acknowledged = 0;
   for (int i = 0; i < 200 && !directory_sync_failed.load(); ++i) {
-    const auto status = db->Put({}, "key-" + std::to_string(i),
-                                std::string(256, 'v'));
+    const auto status =
+        db->Put({}, "key-" + std::to_string(i), std::string(256, 'v'));
     if (!status.ok()) {
       minikv::test::Log("  Put stopped: " + status.ToString());
       break;
@@ -143,24 +142,26 @@ void TestFlush() {
   minikv::test::Log("  Close: " + close.ToString());
   CHECK(close.IsIOError());
   delete db;
-  // The injected failure belongs to the first DB instance only. Recovery
-  // below must not accidentally re-arm the rename hook on its new MANIFEST.
+  // 注入的故障只属于第一个 DB 实例；后续恢复不得意外重新启用新 MANIFEST
+  // 的重命名钩子。
   mode = 0;
   arm_directory_sync_failure = false;
 
   minikv::VersionEdit manifest;
   bool found = false;
-  CHECK_OK(minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
+  CHECK_OK(
+      minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
   CHECK(found);
-  minikv::test::Log("  current WAL=" + std::to_string(manifest.log_number) +
-                    " prev WAL=" + std::to_string(manifest.prev_log_number) +
-                    " SST count=" + std::to_string(manifest.sst_numbers.size()));
+  minikv::test::Log(
+      "  current WAL=" + std::to_string(manifest.log_number) +
+      " prev WAL=" + std::to_string(manifest.prev_log_number) +
+      " SST count=" + std::to_string(manifest.sst_numbers.size()));
   CHECK(!manifest.sst_numbers.empty());
   CHECK_EQ(manifest.prev_log_number, uint64_t(0));
   for (uint64_t number : manifest.sst_numbers)
     CHECK(fs::exists(minikv::TableFileName(dir, number)));
-  // Preserve the previous WAL because the failed directory sync leaves the
-  // durable MANIFEST version unknown, even if the new name is visible now.
+  // 目录同步失败后，即使新名称可见，也无法确定持久化的 MANIFEST
+  // 版本；保留前一份 WAL。
   CHECK(fs::exists(minikv::LogFileName(dir, 1)));
 
   CHECK_OK(minikv::DB::Open(Options(), dir, &db));
@@ -197,8 +198,8 @@ void TestCompaction() {
   CHECK_OK(minikv::DB::Open(options, dir, &db));
   int acknowledged = 0;
   for (int i = 0; i < 600 && !directory_sync_failed.load(); ++i) {
-    const auto status = db->Put({}, "key-" + std::to_string(i),
-                                std::string(256, 'v'));
+    const auto status =
+        db->Put({}, "key-" + std::to_string(i), std::string(256, 'v'));
     if (!status.ok()) {
       minikv::test::Log("  Compaction Put stopped: " + status.ToString());
       break;
@@ -212,13 +213,14 @@ void TestCompaction() {
   minikv::test::Log("  Compaction Close: " + close.ToString());
   CHECK(close.IsIOError());
   delete db;
-  // Keep the recovery DB outside the one-shot failure injection window.
+  // 恢复用 DB 不应落入一次性故障注入窗口。
   mode = 0;
   arm_directory_sync_failure = false;
 
   minikv::VersionEdit manifest;
   bool found = false;
-  CHECK_OK(minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
+  CHECK_OK(
+      minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
   CHECK(found);
   CHECK_EQ(manifest.sst_numbers.size(), size_t(1));
   for (uint64_t number : manifest_ssts_at_failed_sync)
@@ -239,9 +241,10 @@ void TestCompaction() {
   }
   for (uint64_t number : new_ssts_at_rename)
     minikv::test::Log("  new MANIFEST SST: " + std::to_string(number));
-  minikv::test::Log("  Compaction SST files=" + std::to_string(files) +
-                    " MANIFEST refs=" + std::to_string(manifest.sst_numbers.size()) +
-                    " acknowledged=" + std::to_string(acknowledged));
+  minikv::test::Log(
+      "  Compaction SST files=" + std::to_string(files) +
+      " MANIFEST refs=" + std::to_string(manifest.sst_numbers.size()) +
+      " acknowledged=" + std::to_string(acknowledged));
   CHECK(files >= 3);
   CHECK(fs::exists(minikv::TableFileName(dir, manifest.sst_numbers.front())));
 

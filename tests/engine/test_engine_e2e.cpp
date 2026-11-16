@@ -10,7 +10,7 @@ void CleanupDb(const std::string& dbname) {
   minikv::bench::CleanupEngineDir(dbname);
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_engine_e2e (小节 S9 · 整机串测+Bench)");

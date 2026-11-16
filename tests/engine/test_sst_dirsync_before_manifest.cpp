@@ -1,9 +1,3 @@
-#include "engine/db_impl.h"
-#include "engine/filename.h"
-#include "engine/version_edit.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -11,6 +5,12 @@
 #include <cerrno>
 #include <filesystem>
 #include <string>
+
+#include "engine/db_impl.h"
+#include "engine/filename.h"
+#include "engine/version_edit.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -28,7 +28,7 @@ minikv::Options Options(bool compaction) {
 }
 
 bool IsTestDirectory(int fd) {
-  struct stat st {};
+  struct stat st{};
   if (::fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
   char link_name[64];
   std::snprintf(link_name, sizeof(link_name), "/proc/self/fd/%d", fd);
@@ -59,8 +59,8 @@ void Run(bool compaction) {
   fail_next_dir_sync = false;
   dir_sync_failed = false;
   const std::string name = compaction ? "compaction" : "flush";
-  const std::string dir = "testdata/sst_dirsync_before_manifest_" + name +
-                          "_" + std::to_string(::getpid());
+  const std::string dir = "testdata/sst_dirsync_before_manifest_" + name + "_" +
+                          std::to_string(::getpid());
   fs::remove_all(dir);
   fs::create_directories(dir);
   const auto options = Options(compaction);
@@ -77,8 +77,8 @@ void Run(bool compaction) {
 
   int acknowledged = 0;
   for (int i = 0; i < 600 && !dir_sync_failed.load(); ++i) {
-    const auto status = db->Put({}, "key-" + std::to_string(i),
-                                std::string(256, 'v'));
+    const auto status =
+        db->Put({}, "key-" + std::to_string(i), std::string(256, 'v'));
     if (!status.ok()) {
       minikv::test::Log("  " + name + " Put stopped: " + status.ToString());
       break;
@@ -94,14 +94,15 @@ void Run(bool compaction) {
 
   minikv::VersionEdit manifest;
   bool found = false;
-  CHECK_OK(minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
+  CHECK_OK(
+      minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
   CHECK(found);
-  minikv::test::Log("  " + name + " current WAL=" +
-                    std::to_string(manifest.log_number) +
-                    " prev WAL=" + std::to_string(manifest.prev_log_number) +
-                    " MANIFEST SSTs=" + std::to_string(manifest.sst_numbers.size()) +
-                    " physical SSTs=" + std::to_string(CountSstFiles(dir)) +
-                    " acknowledged=" + std::to_string(acknowledged));
+  minikv::test::Log(
+      "  " + name + " current WAL=" + std::to_string(manifest.log_number) +
+      " prev WAL=" + std::to_string(manifest.prev_log_number) +
+      " MANIFEST SSTs=" + std::to_string(manifest.sst_numbers.size()) +
+      " physical SSTs=" + std::to_string(CountSstFiles(dir)) +
+      " acknowledged=" + std::to_string(acknowledged));
   if (compaction) {
     CHECK_EQ(manifest.sst_numbers.size(), size_t(2));
     CHECK_EQ(CountSstFiles(dir), manifest.sst_numbers.size());
@@ -122,7 +123,7 @@ void Run(bool compaction) {
   }
 }
 
-}  // namespace
+}  // 命名空间
 
 extern "C" int __real_fsync(int fd);
 

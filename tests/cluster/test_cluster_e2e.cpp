@@ -21,7 +21,7 @@ uint32_t LeaderReplicaIndex(minikv::cluster::ShardCluster* c,
       return r;
     }
   }
-  return replicas;  // invalid
+  return replicas;  // 无效副本
 }
 
 std::string KeyOnShard(minikv::cluster::ShardCluster* c,
@@ -35,7 +35,7 @@ std::string KeyOnShard(minikv::cluster::ShardCluster* c,
   return "";
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection(

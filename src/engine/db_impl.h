@@ -1,6 +1,13 @@
 #pragma once
 
-#include "minikv/db.h"
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
 
 #include "engine/memtable.h"
 #include "engine/table.h"
@@ -8,15 +15,7 @@
 #include "engine/wal.h"
 #include "engine/write_batch.h"
 #include "env.h"
-
-#include <condition_variable>
-#include <atomic>
-#include <deque>
-#include <functional>
-#include <mutex>
-#include <string>
-#include <thread>
-#include <vector>
+#include "minikv/db.h"
 
 namespace minikv {
 
@@ -81,8 +80,8 @@ class DBImpl : public DB {
   mutable std::mutex mutex_;
   std::condition_variable cv_;
 
-  // Coordinator state is separate from storage state. Never wait for storage
-  // while holding writers_mutex_; a sealed leader runs under mutex_ instead.
+  // 协调器状态与存储状态分离；持有 writers_mutex_ 时不得等待存储，
+  // 已封口组的 Leader 改在 mutex_ 下运行。
   mutable std::mutex writers_mutex_;
   std::condition_variable writers_cv_;
   std::deque<PendingWriter*> waiting_writers_;
@@ -116,4 +115,4 @@ class DBImpl : public DB {
   std::thread bg_thread_;
 };
 
-}  // namespace minikv
+}  // 命名空间 minikv

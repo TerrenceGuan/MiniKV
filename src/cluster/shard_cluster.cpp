@@ -36,7 +36,7 @@ void CleanupDbFiles(const std::string& dbname) {
   }
 }
 
-}  // namespace
+}  // 命名空间
 
 ShardCluster::ShardCluster(ShardClusterOptions opt) : opt_(std::move(opt)) {}
 
@@ -277,7 +277,7 @@ Status ShardCluster::Get(const std::string& key, std::string* value) {
   }
   Status confirmed = leader->ConfirmLeadership();
   if (!confirmed.ok()) return confirmed;
-  // A quorum-confirmed Leader may serve the committed local state.
+  // 经多数派确认的 Leader 可以读取本地已提交状态。
   for (auto& rep : g->replicas) {
     if (rep.node.get() == leader) {
       return rep.db->Get(ReadOptions(), key, value);
@@ -396,5 +396,5 @@ void ShardCluster::ElectAmongLive(ShardId shard, uint32_t prefer_replica,
   TickLive(elect_at_ms + 50);
 }
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

@@ -19,7 +19,7 @@ class CollectHandler : public minikv::WriteBatch::Handler {
   std::vector<std::string> lines;
 };
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_wal_dump (WAL 可读解码)");

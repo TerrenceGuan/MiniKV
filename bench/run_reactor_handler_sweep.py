@@ -1,7 +1,7 @@
-"""Measure v1/reuse/32 clients/64 B with isolated server runs.
+"""隔离服务端进程，测量 v1、复用连接、32 客户端、64 B 负载。
 
-Usage: python3 run_reactor_handler_sweep.py SERVER BENCH OUTPUT [DURATION_MS]
-The server uses 1 shard, 1 replica, backlog 64, capacity 128 and queue 128.
+用法：python3 run_reactor_handler_sweep.py SERVER BENCH OUTPUT [DURATION_MS]
+服务端使用 1 分片、1 副本、backlog 64、连接容量 128 和任务队列 128。
 """
 
 import csv

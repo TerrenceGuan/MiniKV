@@ -1,8 +1,8 @@
-"""Run 32-client v1 reuse Ping with 0 or 8 slow Handler clients.
+"""运行 32 客户端复用连接的 v1 Ping，含 0 或 8 个慢 Handler 客户端。
 
-Usage: python3 run_rpc_reactor_mixed.py BENCH OUTPUT_DIR
-The three configurations are (slow clients, Handler threads) = (0,4),
-(8,4), (8,1). Each runs three 3-second trials in interleaved order.
+用法：python3 run_rpc_reactor_mixed.py BENCH OUTPUT_DIR
+三组配置的（慢客户端数，Handler 线程数）分别为 (0,4)、(8,4)、(8,1)；
+每组交错运行三轮，每轮 3 秒。
 """
 
 import csv

@@ -32,7 +32,7 @@ void ElectLeader1(minikv::raft::RaftNode* n1, minikv::raft::RaftNode* n2,
   CHECK_EQ(n3->leader_id(), static_cast<uint64_t>(1));
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection(
@@ -125,7 +125,7 @@ int main() {
     n1.Tick(140);
     n2.Tick(140);
 
-    n2.AppendLocalForTest(/*term=*/9, "ghost");
+    n2.AppendLocalForTest(/* 任期 term= */9, "ghost");
     CHECK_EQ(n2.LastLogIndex(), static_cast<uint64_t>(1));
 
     minikv::raft::LogIndex idx = 0;
@@ -154,9 +154,9 @@ int main() {
     CHECK(solo.role() == minikv::raft::Role::kLeader);
     CHECK_EQ(solo.current_term(), static_cast<uint64_t>(1));
 
-    solo.AppendLocalForTest(/*term=*/1, "old");
+    solo.AppendLocalForTest(/* 任期 term= */1, "old");
     // Leader 不会因 deadline 自动再选；先卸任再超时选主抬任期。
-    solo.StepDownForTest(/*term=*/1);
+    solo.StepDownForTest(/* 任期 term= */1);
     solo.SetElectionDeadlineForTest(100);
     solo.Tick(100);
     CHECK(solo.role() == minikv::raft::Role::kLeader);

@@ -1,7 +1,7 @@
-"""Compare 100 idle connections and the 64 MiB network boundary.
+"""对比 100 个空闲连接和 64 MiB 网络边界。
 
-Usage: python3 run_rpc_reactor_extremes.py OLD_BUILD NEW_BUILD OUTPUT_DIR
-Both build directories must contain minikv_server and test_rpc_64m_boundary.
+用法：python3 run_rpc_reactor_extremes.py OLD_BUILD NEW_BUILD OUTPUT_DIR
+两个构建目录都必须包含 minikv_server 和 test_rpc_64m_boundary。
 """
 
 import csv

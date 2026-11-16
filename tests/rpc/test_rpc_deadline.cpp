@@ -1,7 +1,3 @@
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -10,6 +6,10 @@
 #include <chrono>
 #include <string>
 #include <thread>
+
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "tests/testharness.h"
 
 int main() {
   using namespace minikv;
@@ -20,7 +20,8 @@ int main() {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   addr.sin_port = 0;
-  CHECK(::bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+  CHECK(::bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) ==
+        0);
   CHECK(::listen(listener, 1) == 0);
   socklen_t len = sizeof(addr);
   CHECK(::getsockname(listener, reinterpret_cast<sockaddr*>(&addr), &len) == 0);
@@ -39,7 +40,7 @@ int main() {
     std::string request;
     CHECK_OK(ReadFrame(fd, &request));
     ++requests;
-    // Progress arrives before a per-recv timeout, but the total call expires.
+    // 每次接收超时前都有进展，但整次调用仍会过期。
     const std::string slow("\x20\x00\x00\x00", 4);
     for (char ch : slow) {
       if (::send(fd, &ch, 1, MSG_NOSIGNAL) != 1) break;

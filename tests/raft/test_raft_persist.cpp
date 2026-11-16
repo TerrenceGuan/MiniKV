@@ -92,7 +92,7 @@ void CleanupDbDir(const std::string& dbname) {
   }
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection(
@@ -193,7 +193,7 @@ int main() {
     CHECK_OK(minikv::Env::Default()->CreateDir(db_dir));
   }
 
-  // ---------- basic ----------
+  // ---------- 基础场景 ----------
   minikv::test::LogStep("basic: persist hard_state+log across RaftNode restart");
   {
     minikv::raft::MemoryTransport net;
@@ -288,7 +288,7 @@ int main() {
     minikv::test::Log("  LSM reflects Apply order: final user=bob");
   }
 
-  // ---------- complex ----------
+  // ---------- 复杂场景 ----------
   minikv::test::LogStep(
       "complex: recover after crash mid-term; re-Apply must be idempotent");
   {

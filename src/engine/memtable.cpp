@@ -1,9 +1,9 @@
 #include "engine/memtable.h"
 
-#include "engine/coding.h"
-
 #include <cassert>
 #include <cstring>
+
+#include "engine/coding.h"
 
 namespace minikv {
 namespace {
@@ -15,7 +15,7 @@ Slice GetLengthPrefixedSlice(const char* data) {
   return Slice(p, len);
 }
 
-}  // namespace
+}  // 命名空间
 
 MemTable::MemTable() : comparator_(), refs_(0), table_(comparator_, &arena_) {}
 
@@ -50,7 +50,8 @@ void MemTable::Add(SequenceNumber s, ValueType type, const Slice& key,
 }
 
 Status MemTable::Get(const LookupKey& lkey, std::string* value) {
-  // LookupKey 带读取序号；比较器让同 key 的新版本靠前，因此 Seek 命中首个可见版本。
+  // LookupKey 带读取序号；比较器让同 key 的新版本靠前，因此 Seek
+  // 命中首个可见版本。
   Table::Iterator iter(&table_);
   iter.Seek(lkey.memtable_key());
   if (!iter.Valid()) {
@@ -105,4 +106,4 @@ Slice MemTable::Iterator::value() const {
   return GetLengthPrefixedSlice(key_slice.data() + key_slice.size());
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

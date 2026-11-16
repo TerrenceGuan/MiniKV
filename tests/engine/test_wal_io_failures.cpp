@@ -1,8 +1,8 @@
-#include "engine/wal.h"
-#include "tests/testharness.h"
-
 #include <memory>
 #include <string>
+
+#include "engine/wal.h"
+#include "tests/testharness.h"
 
 namespace {
 
@@ -27,20 +27,19 @@ class FaultFile : public minikv::WritableFile {
   }
   minikv::Status Flush() override {
     ++state_->flushes;
-    if (state_->fail_flush)
-      return minikv::Status::IOError("injected flush");
+    if (state_->fail_flush) return minikv::Status::IOError("injected flush");
     return minikv::Status::OK();
   }
   minikv::Status Sync() override {
     ++state_->syncs;
-    if (state_->fail_sync)
-      return minikv::Status::IOError("injected fsync");
+    if (state_->fail_sync) return minikv::Status::IOError("injected fsync");
     return minikv::Status::OK();
   }
   minikv::Status Close() override {
     ++state_->closes;
     return minikv::Status::OK();
   }
+
  private:
   State* state_;
 };
@@ -59,7 +58,7 @@ void RunAppendCase(int failing_call, int expected_appends) {
   CHECK_OK(writer.Close());
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("WAL I/O failure propagation");

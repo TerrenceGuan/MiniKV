@@ -1,5 +1,3 @@
-#include "minikv/db.h"
-
 #include <unistd.h>
 
 #include <atomic>
@@ -9,6 +7,8 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+
+#include "minikv/db.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -28,7 +28,7 @@ double Millis(std::chrono::steady_clock::time_point start,
               std::chrono::steady_clock::time_point end) {
   return std::chrono::duration<double, std::milli>(end - start).count();
 }
-}  // namespace
+}  // 命名空间
 
 extern "C" int __real_fsync(int fd);
 extern "C" int __wrap_fsync(int fd) {
@@ -56,13 +56,19 @@ int main(int argc, char** argv) {
   options.write_buffer_size = 64 * 1024 * 1024;
   minikv::DB* db = nullptr;
   auto s = minikv::DB::Open(options, dir, &db);
-  if (!s.ok()) { std::cerr << s.ToString() << '\n'; return 1; }
-  wal_syncs = 0;  // Exclude initial empty-WAL setup.
+  if (!s.ok()) {
+    std::cerr << s.ToString() << '\n';
+    return 1;
+  }
+  wal_syncs = 0;  // 不计入初始空 WAL 的准备工作。
   const std::string value(128, 'v');
   const auto write_start = std::chrono::steady_clock::now();
   for (int i = 0; i < count; ++i) {
     s = db->Put({}, "key-" + std::to_string(i), value);
-    if (!s.ok()) { std::cerr << s.ToString() << '\n'; return 1; }
+    if (!s.ok()) {
+      std::cerr << s.ToString() << '\n';
+      return 1;
+    }
   }
   const auto write_end = std::chrono::steady_clock::now();
   const uint64_t write_syncs = wal_syncs;
@@ -71,13 +77,19 @@ int main(int argc, char** argv) {
   const auto close_end = std::chrono::steady_clock::now();
   const uint64_t total_syncs = wal_syncs;
   delete db;
-  if (!s.ok()) { std::cerr << s.ToString() << '\n'; return 1; }
+  if (!s.ok()) {
+    std::cerr << s.ToString() << '\n';
+    return 1;
+  }
   const uint64_t wal_bytes = fs::file_size(dir + "/000001.log");
   const auto recovery_start = std::chrono::steady_clock::now();
   s = minikv::DB::Open(options, dir, &db);
   const auto recovery_end = std::chrono::steady_clock::now();
-  if (!s.ok()) { std::cerr << s.ToString() << '\n'; return 1; }
-  // Verify every acknowledged key outside the recovery timer.
+  if (!s.ok()) {
+    std::cerr << s.ToString() << '\n';
+    return 1;
+  }
+  // 在恢复计时区间之外校验所有已确认的键。
   for (int i = 0; i < count; ++i) {
     std::string actual;
     s = db->Get({}, "key-" + std::to_string(i), &actual);
@@ -88,11 +100,14 @@ int main(int argc, char** argv) {
   }
   s = db->Close();
   delete db;
-  if (!s.ok()) { std::cerr << s.ToString() << '\n'; return 1; }
+  if (!s.ok()) {
+    std::cerr << s.ToString() << '\n';
+    return 1;
+  }
   std::cout << rep << ',' << mode << ',' << count << ',' << wal_bytes << ','
             << Millis(write_start, write_end) << ','
             << Millis(close_start, close_end) << ','
-            << Millis(recovery_start, recovery_end) << ','
-            << write_syncs << ',' << total_syncs << ',' << count << '\n';
+            << Millis(recovery_start, recovery_end) << ',' << write_syncs << ','
+            << total_syncs << ',' << count << '\n';
   return 0;
 }

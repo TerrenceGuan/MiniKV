@@ -36,7 +36,7 @@ void PrintTopology(const minikv::cluster::ClusterTopology& topo) {
   }
 }
 
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   if (argc < 3) {

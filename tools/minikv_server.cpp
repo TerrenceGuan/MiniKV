@@ -1,7 +1,3 @@
-#include "cluster/kv_rpc.h"
-#include "cluster/shard_cluster.h"
-#include "rpc/server.h"
-
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -9,15 +5,20 @@
 #include <iostream>
 #include <thread>
 
+#include "cluster/kv_rpc.h"
+#include "cluster/shard_cluster.h"
+#include "rpc/server.h"
+
 namespace {
 std::atomic<bool> running{true};
 void StopSignal(int) { running.store(false); }
-}  // namespace
+}  // 命名空间
 
 int main(int argc, char** argv) {
   if (argc < 3) {
     std::cerr << "用法: " << argv[0]
-              << " <data-dir> <port> [shards] [replicas] [--stats] [--handler-threads=N]\n";
+              << " <data-dir> <port> [shards] [replicas] [--stats] "
+                 "[--handler-threads=N]\n";
     return 1;
   }
   minikv::cluster::ShardClusterOptions options;
@@ -43,15 +44,23 @@ int main(int argc, char** argv) {
       std::cerr << "invalid handler thread option\n";
       return 1;
     }
-    const size_t count = std::strtoull(option.c_str() + prefix.size(), nullptr, 10);
+    const size_t count =
+        std::strtoull(option.c_str() + prefix.size(), nullptr, 10);
     s = server.SetHandlerPool(count, 128);
-    if (!s.ok()) { std::cerr << s.ToString() << "\n"; return 1; }
+    if (!s.ok()) {
+      std::cerr << s.ToString() << "\n";
+      return 1;
+    }
   }
-  s = server.SetContextHandler([&](const std::string& req, std::string* resp,
-                                    const minikv::rpc::RpcRequestContext& context) {
-    return service.Handle(req, resp, &context);
-  });
-  if (!s.ok()) { std::cerr << s.ToString() << "\n"; return 1; }
+  s = server.SetContextHandler(
+      [&](const std::string& req, std::string* resp,
+          const minikv::rpc::RpcRequestContext& context) {
+        return service.Handle(req, resp, &context);
+      });
+  if (!s.ok()) {
+    std::cerr << s.ToString() << "\n";
+    return 1;
+  }
   s = server.Start("0.0.0.0", static_cast<uint16_t>(std::atoi(argv[2])));
   if (!s.ok()) {
     std::cerr << s.ToString() << "\n";
@@ -76,8 +85,7 @@ int main(int argc, char** argv) {
               << " peak_active=" << stats.peak_active_connections
               << " rejected_queue=" << stats.rejected_queue
               << " rejected_budget=" << stats.rejected_budget
-              << " rejected_response_budget="
-              << stats.rejected_response_budget
+              << " rejected_response_budget=" << stats.rejected_response_budget
               << " peak_queued_tasks=" << stats.peak_queued_tasks
               << " peak_payload_bytes=" << stats.peak_payload_bytes
               << " peak_reassembly_bytes=" << stats.peak_reassembly_bytes

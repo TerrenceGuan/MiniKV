@@ -23,5 +23,5 @@ class RaftTransport {
       rpc::RaftInstallSnapshotResp* resp) = 0;
 };
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

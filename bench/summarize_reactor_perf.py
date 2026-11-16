@@ -1,4 +1,4 @@
-"""Print per-group medians from run_rpc_connection_matrix.py raw CSVs."""
+"""从 run_rpc_connection_matrix.py 原始 CSV 输出各组中位数。"""
 
 import collections
 import csv

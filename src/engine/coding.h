@@ -53,4 +53,4 @@ char* EncodeVarint64(char* dst, uint64_t v);
 void EncodeFixed64(char* dst, uint64_t value);
 void EncodeFixed32(char* dst, uint32_t value);
 
-}  // namespace minikv
+}  // 命名空间 minikv

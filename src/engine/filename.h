@@ -15,4 +15,4 @@ std::string TempFileName(const std::string& dbname, const std::string& suffix);
 // 解析 "000001.sst" 一类文件名中的编号；失败返回 false。
 bool ParseFileNumber(const std::string& fname, uint64_t* number);
 
-}  // namespace minikv
+}  // 命名空间 minikv

@@ -14,12 +14,12 @@ namespace minikv {
 namespace raft {
 namespace {
 
-constexpr uint32_t kHardMagicV1 = 0x48535431;  // HST1
-constexpr uint32_t kLogMagicV1 = 0x4c4f4731;   // LOG1
-constexpr uint32_t kHardMagic = 0x48535432;    // HST2, CRC protected
-constexpr uint32_t kLogMagicV2 = 0x4c4f4732;   // LOG2, CRC protected
-constexpr uint32_t kLogMagic = 0x4c4f4733;     // LOG3, base index + CRC
-constexpr uint32_t kSnapshotMagic = 0x534e5031;  // SNP1
+constexpr uint32_t kHardMagicV1 = 0x48535431;  // HST1 格式标记
+constexpr uint32_t kLogMagicV1 = 0x4c4f4731;   // LOG1 格式标记
+constexpr uint32_t kHardMagic = 0x48535432;    // HST2 格式，带 CRC 保护
+constexpr uint32_t kLogMagicV2 = 0x4c4f4732;   // LOG2 格式，带 CRC 保护
+constexpr uint32_t kLogMagic = 0x4c4f4733;     // LOG3 格式，包含基准索引和 CRC
+constexpr uint32_t kSnapshotMagic = 0x534e5031;  // SNP1 格式标记
 
 void AppendChecksum(std::string* data) {
   PutFixed32(data, crc32c::Mask(crc32c::Value(data->data(), data->size())));
@@ -81,7 +81,7 @@ Status WriteAtomic(Env* env, const std::string& path, const std::string& data) {
   return env->SyncDir(dir);
 }
 
-}  // namespace
+}  // 命名空间
 
 RaftStorage::RaftStorage(std::string dir) : dir_(std::move(dir)) {}
 
@@ -210,8 +210,7 @@ Status RaftStorage::Load(Term* term, NodeId* voted_for,
     if (!in.empty()) return Status::Corruption("trailing bytes in raft.log");
   }
 
-  // Snapshot is installed before the compacted log. If a crash happens
-  // between the two atomic replacements, trim the still-uncompacted log now.
+  // 快照先于压缩后的日志安装；若两次原子替换之间崩溃，此时裁剪尚未压缩的日志。
   if (snapshot->last_included_index > *log_base_index) {
     const LogIndex delta = snapshot->last_included_index - *log_base_index;
     bool boundary_matches = false;
@@ -298,5 +297,5 @@ Status RaftStorage::SaveSnapshot(const Snapshot& snapshot) {
   return WriteAtomic(Env::Default(), SnapshotPath(), raw);
 }
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

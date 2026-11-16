@@ -1,7 +1,7 @@
-"""Correlate client failure phases with server admission and listen queue.
+"""关联客户端失败阶段、服务端接纳情况和监听队列。
 
-Usage: python3 run_rpc_failure_diagnostic.py SERVER BENCH OUTPUT_DIR
-Each row starts a new Release server and runs a 2 s 64 B workload.
+用法：python3 run_rpc_failure_diagnostic.py SERVER BENCH OUTPUT_DIR
+每行均启动新的 Release 服务端，并运行 2 秒的 64 B 负载。
 """
 
 import csv

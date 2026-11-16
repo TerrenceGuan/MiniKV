@@ -36,7 +36,7 @@ std::string ValOf(int writer, int i) {
   return buf;
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection(

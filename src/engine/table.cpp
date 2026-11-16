@@ -1,18 +1,20 @@
 #include "engine/table.h"
 
-#include "engine/coding.h"
-#include "engine/crc32c.h"
-
 #include <cassert>
 #include <cstring>
+
+#include "engine/coding.h"
+#include "engine/crc32c.h"
 
 namespace minikv {
 namespace {
 
-constexpr uint64_t kTableMagic = 0x6d696e696b767374ull;  // "minikvst"
+constexpr uint64_t kTableMagic =
+    0x6d696e696b767374ull;  // 文件格式标记 "minikvst"
 constexpr size_t kFooterSize = 24;
 
-Status AppendWithStatus(WritableFile* file, const Slice& data, uint64_t* offset) {
+Status AppendWithStatus(WritableFile* file, const Slice& data,
+                        uint64_t* offset) {
   Status s = file->Append(data);
   if (s.ok()) {
     *offset += data.size();
@@ -20,7 +22,7 @@ Status AppendWithStatus(WritableFile* file, const Slice& data, uint64_t* offset)
   return s;
 }
 
-}  // namespace
+}  // 命名空间
 
 TableBuilder::TableBuilder(Env* env, const std::string& fname)
     : env_(env), fname_(fname) {
@@ -240,7 +242,7 @@ Status Table::Get(const Slice& user_key, SequenceNumber snapshot,
       right = mid - 1;
     } else {
       candidate = mid;
-      // internal key 按 sequence 降序，更早的下标更新；继续向左找第一条。
+      // 内部键 按 sequence 降序，更早的下标更新；继续向左找第一条。
       right = mid - 1;
     }
   }
@@ -310,4 +312,4 @@ Slice Table::Iterator::key() const { return key_; }
 
 Slice Table::Iterator::value() const { return value_; }
 
-}  // namespace minikv
+}  // 命名空间 minikv

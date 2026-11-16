@@ -1,13 +1,12 @@
-#include "cluster/kv_rpc.h"
-
 #include <cstdlib>
 #include <iostream>
 #include <string>
 
+#include "cluster/kv_rpc.h"
+
 int main(int argc, char** argv) {
   if (argc < 5) {
-    std::cerr << "用法: " << argv[0]
-              << " <host> <port> put <key> <value>\n"
+    std::cerr << "用法: " << argv[0] << " <host> <port> put <key> <value>\n"
               << "      " << argv[0] << " <host> <port> get <key>\n"
               << "      " << argv[0] << " <host> <port> delete <key>\n";
     return 1;

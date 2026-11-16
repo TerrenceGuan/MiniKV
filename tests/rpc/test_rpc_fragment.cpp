@@ -1,10 +1,3 @@
-#include "cluster/kv_rpc.h"
-#include "raft/tcp_transport.h"
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -14,11 +7,19 @@
 #include <chrono>
 #include <thread>
 
+#include "cluster/kv_rpc.h"
+#include "raft/tcp_transport.h"
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
+
 namespace {
 using namespace minikv;
 using namespace minikv::rpc;
 
-template <typename P> bool WaitUntil(P predicate) {
+template <typename P>
+bool WaitUntil(P predicate) {
   const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
   while (!predicate() && std::chrono::steady_clock::now() < until)
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -28,7 +29,8 @@ template <typename P> bool WaitUntil(P predicate) {
 std::string Payload(MsgType type, const std::string& body, uint64_t id = 7) {
   RpcHeader h;
   if (type == MsgType::kHello || type == MsgType::kHelloAck ||
-      type == MsgType::kFragment) h.version = kRpcVersion2;
+      type == MsgType::kFragment)
+    h.version = kRpcVersion2;
   h.type = type;
   h.request_id = id;
   std::string result;
@@ -92,13 +94,14 @@ bool WaitClosed(int fd) {
   char byte = 0;
   return ::recv(fd, &byte, 1, 0) <= 0;
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   using namespace minikv;
   using namespace minikv::rpc;
   {
-    std::atomic<int> ping_calls{0}, put_calls{0}, get_calls{0}, snapshot_calls{0};
+    std::atomic<int> ping_calls{0}, put_calls{0}, get_calls{0},
+        snapshot_calls{0};
     RpcServer server;
     CHECK_OK(server.SetContextHandler([&](const std::string& request,
                                           std::string* response,
@@ -140,7 +143,8 @@ int main() {
         ++snapshot_calls;
         h.type = MsgType::kRaftInstallSnapshotResp;
         s = EncodeRaftInstallSnapshotResp(RaftInstallSnapshotResp{1, 1}, &out);
-      } else return Status::InvalidArgument("unexpected test request");
+      } else
+        return Status::InvalidArgument("unexpected test request");
       return s.ok() ? EncodeLogicalPayload(h, out, response) : s;
     }));
     CHECK_OK(server.Start("127.0.0.1", 0));
@@ -148,8 +152,8 @@ int main() {
     options.enable_v2 = true;
     options.call_timeout = std::chrono::seconds(15);
     RpcClient client(options);
-    const auto deadline = std::chrono::steady_clock::now() +
-                          std::chrono::seconds(15);
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(15);
     CHECK_OK(client.Connect("127.0.0.1", server.BoundPort(), deadline));
     std::string body, response;
     CHECK_OK(EncodePing(Ping{std::string(20 * 1024 * 1024, 'p')}, &body));
@@ -160,13 +164,14 @@ int main() {
     CHECK_OK(DecodePong(body, &pong));
     CHECK_EQ(pong.nonce.size(), size_t(20 * 1024 * 1024));
     client.Close();
-    cluster::RemoteClusterClient remote("127.0.0.1", server.BoundPort(), options);
+    cluster::RemoteClusterClient remote("127.0.0.1", server.BoundPort(),
+                                        options);
     CHECK_OK(remote.Put("large", std::string(20 * 1024 * 1024, 'v')));
     std::string large_value;
     CHECK_OK(remote.Get("large", &large_value));
     CHECK_EQ(large_value.size(), size_t(20 * 1024 * 1024));
-    raft::TcpRaftTransport transport(
-        {{1, {"127.0.0.1", server.BoundPort()}}}, options);
+    raft::TcpRaftTransport transport({{1, {"127.0.0.1", server.BoundPort()}}},
+                                     options);
     RaftInstallSnapshotReq snapshot;
     snapshot.data.assign(20 * 1024 * 1024, 's');
     RaftInstallSnapshotResp ack;
@@ -182,11 +187,11 @@ int main() {
   {
     RpcServer server;
     std::atomic<int> calls{0};
-    CHECK_OK(server.SetContextHandler([&](const std::string&, std::string*,
-                                          const RpcRequestContext&) {
-      ++calls;
-      return Status::OK();
-    }));
+    CHECK_OK(server.SetContextHandler(
+        [&](const std::string&, std::string*, const RpcRequestContext&) {
+          ++calls;
+          return Status::OK();
+        }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     std::string body, valid;
     CHECK_OK(EncodePing(Ping{std::string(2 * 1024 * 1024, 'f')}, &body));
@@ -198,25 +203,25 @@ int main() {
       ::close(fd);
     };
     std::string bad = valid;
-    bad.back() ^= 1;  // CRC mismatch.
+    bad.back() ^= 1;  // CRC 不匹配。
     rejected(bad);
     CHECK_OK(EncodeFragment(Payload(MsgType::kPing, body), 1, 0, &bad));
-    rejected(bad);  // Response-direction fragment sent as a request.
+    rejected(bad);  // 将响应方向的分片作为请求发送。
     bad = valid;
-    bad[21] = 0;  // Wrong count.
+    bad[21] = 0;  // 分片数量错误。
     rejected(bad);
     bad = valid;
-    bad[25] = 0;  // Wrong total length.
+    bad[25] = 0;  // 总长度错误。
     rejected(bad);
     bad = valid;
-    bad.push_back('x');  // Extra data after the declared slice.
+    bad.push_back('x');  // 声明的数据片段之后还有多余字节。
     rejected(bad);
     bad = valid;
-    // A peer can declare a logical payload one byte beyond the 64 MiB body
-    // limit without sending the remaining fragments. Reject it immediately.
-    bad[21] = 65;  // Fragment count for 64 MiB + header + 1 byte.
+    // 对端即使不发送剩余分片，也可声明超过 64 MiB body 上限 1 字节的逻辑
+    // payload；应立即拒绝。
+    bad[21] = 65;  // 64 MiB 加消息头再加 1 字节所需的分片数。
     bad[22] = bad[23] = bad[24] = 0;
-    bad[25] = 17;  // Little-endian total: 64 MiB + 17 bytes.
+    bad[25] = 17;  // 小端编码的总长：64 MiB 加 17 字节。
     bad[26] = bad[27] = 0;
     bad[28] = 4;
     rejected(bad);
@@ -228,11 +233,11 @@ int main() {
     RpcServer server;
     std::atomic<int> calls{0};
     CHECK_OK(server.SetPayloadBudget(kRpcMaxPayload));
-    CHECK_OK(server.SetContextHandler([&](const std::string&, std::string*,
-                                          const RpcRequestContext&) {
-      ++calls;
-      return Status::OK();
-    }));
+    CHECK_OK(server.SetContextHandler(
+        [&](const std::string&, std::string*, const RpcRequestContext&) {
+          ++calls;
+          return Status::OK();
+        }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     std::string body;
     CHECK_OK(EncodePing(Ping{std::string(9 * 1024 * 1024, 'x')}, &body));
@@ -250,22 +255,25 @@ int main() {
     SendPart(second, logical, 0);
     CHECK(WaitUntil([&] { return server.GetStats().rejected_budget == 1; }));
     CHECK_EQ(calls.load(), 0);
-    SendPart(first, logical, 2);  // Missing index 1.
-    CHECK(WaitUntil([&] { return server.GetStats().reassembly_bytes_in_use == 0; }));
+    SendPart(first, logical, 2);  // 缺少序号 1。
+    CHECK(WaitUntil(
+        [&] { return server.GetStats().reassembly_bytes_in_use == 0; }));
     int duplicate = NegotiatedRaw(server.BoundPort());
     SendPart(duplicate, logical, 0);
     CHECK(WaitUntil([&] {
       return server.GetStats().reassembly_bytes_in_use == logical.size();
     }));
     SendPart(duplicate, logical, 0);
-    CHECK(WaitUntil([&] { return server.GetStats().reassembly_bytes_in_use == 0; }));
+    CHECK(WaitUntil(
+        [&] { return server.GetStats().reassembly_bytes_in_use == 0; }));
     int mixed = NegotiatedRaw(server.BoundPort());
     SendPart(mixed, logical, 0);
     CHECK(WaitUntil([&] {
       return server.GetStats().reassembly_bytes_in_use == logical.size();
     }));
     SendPart(mixed, Payload(MsgType::kPing, body, 8), 1);
-    CHECK(WaitUntil([&] { return server.GetStats().reassembly_bytes_in_use == 0; }));
+    CHECK(WaitUntil(
+        [&] { return server.GetStats().reassembly_bytes_in_use == 0; }));
     int held = NegotiatedRaw(server.BoundPort());
     SendPart(held, logical, 0);
     CHECK(WaitUntil([&] {
@@ -285,11 +293,11 @@ int main() {
     RpcServer server;
     std::atomic<int> calls{0};
     CHECK_OK(server.SetRequestTimeout(std::chrono::milliseconds(80)));
-    CHECK_OK(server.SetContextHandler([&](const std::string&, std::string*,
-                                          const RpcRequestContext&) {
-      ++calls;
-      return Status::OK();
-    }));
+    CHECK_OK(server.SetContextHandler(
+        [&](const std::string&, std::string*, const RpcRequestContext&) {
+          ++calls;
+          return Status::OK();
+        }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     int fd = NegotiatedRaw(server.BoundPort());
     std::string body;
@@ -322,8 +330,8 @@ int main() {
           if (ReadFrame(fd, &request).ok() &&
               DecodePayload(request, &h, &body).ok()) {
             h.type = MsgType::kPong;
-            std::string logical = Payload(h.type,
-                std::string(2 * 1024 * 1024, 'r'), h.request_id);
+            std::string logical = Payload(
+                h.type, std::string(2 * 1024 * 1024, 'r'), h.request_id);
             EncodeFragment(logical, 1, 1, &response).ok();
             WriteFrame(fd, response).ok();
           }
@@ -346,26 +354,30 @@ int main() {
   {
     RpcHeader header;
     std::string payload;
-    CHECK_OK(EncodeLogicalPayload(header, std::string(kRpcMaxLogicalBody, 'b'), &payload));
+    CHECK_OK(EncodeLogicalPayload(header, std::string(kRpcMaxLogicalBody, 'b'),
+                                  &payload));
     CHECK_EQ(payload.size(), kRpcMaxLogicalPayload);
-    CHECK(!EncodeLogicalPayload(header, std::string(kRpcMaxLogicalBody + 1, 'b'),
-                         &payload).ok());
+    CHECK(!EncodeLogicalPayload(
+               header, std::string(kRpcMaxLogicalBody + 1, 'b'), &payload)
+               .ok());
     std::string fragment;
-    CHECK_OK(EncodeFragment(Payload(MsgType::kPing, std::string(2 * 1024 * 1024, 'x')),
-                            0, 0, &fragment));
+    CHECK_OK(EncodeFragment(
+        Payload(MsgType::kPing, std::string(2 * 1024 * 1024, 'x')), 0, 0,
+        &fragment));
     fragment.back() ^= 1;
     Fragment decoded;
     CHECK(DecodeFragment(fragment, &decoded).IsCorruption());
-    CHECK_OK(EncodeFragment(Payload(MsgType::kPing,
-        std::string(2 * 1024 * 1024, 'x')), 0, 0, &fragment));
+    CHECK_OK(EncodeFragment(
+        Payload(MsgType::kPing, std::string(2 * 1024 * 1024, 'x')), 0, 0,
+        &fragment));
     std::string bad = fragment;
-    bad[16] = 2;  // Invalid direction.
+    bad[16] = 2;  // 方向值无效。
     CHECK(DecodeFragment(bad, &decoded).IsCorruption());
     bad = fragment;
-    bad[21] = 0;  // Wrong fragment count.
+    bad[21] = 0;  // 分片数量错误。
     CHECK(DecodeFragment(bad, &decoded).IsCorruption());
     bad = fragment;
-    bad[25] = 0;  // Wrong total length.
+    bad[25] = 0;  // 总长度错误。
     CHECK(DecodeFragment(bad, &decoded).IsCorruption());
     bad = fragment;
     bad.push_back('z');

@@ -1,10 +1,10 @@
+#include <string>
+
 #include "engine/coding.h"
 #include "engine/dbformat.h"
 #include "engine/memtable.h"
 #include "engine/write_batch.h"
 #include "tests/testharness.h"
-
-#include <string>
 
 namespace {
 
@@ -36,10 +36,11 @@ void CheckNoPartialApply(const minikv::WriteBatch& batch,
   mem->Unref();
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
-  minikv::test::LogSection("WriteBatch validates before any handler or MemTable mutation");
+  minikv::test::LogSection(
+      "WriteBatch validates before any handler or MemTable mutation");
 
   minikv::WriteBatch first;
   first.SetSequence(1);

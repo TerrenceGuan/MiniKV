@@ -38,4 +38,4 @@ bool ParseFileNumber(const std::string& fname, uint64_t* number) {
   return true;
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

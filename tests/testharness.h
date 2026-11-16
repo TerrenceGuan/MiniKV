@@ -118,8 +118,8 @@ inline void RemoveFileIfExists(const std::string& path) {
   }
 }
 
-}  // namespace test
-}  // namespace minikv
+}  // 命名空间 test
+}  // 命名空间 minikv
 
 #define CHECK(x) \
   ::minikv::test::Check(!!(x), #x, __FILE__, __LINE__)

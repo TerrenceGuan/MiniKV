@@ -14,9 +14,9 @@ namespace minikv {
 
 // SSTable 写入器。
 // 文件布局：
-//   [entries...][index offsets...][footer]
-// entry = key_len|internal_key|value_len|value
-// footer(24B) = index_offset|num_entries|magic
+//   [数据项...][索引偏移...][尾部]
+// 数据项为：键长度、内部键、值长度、值
+// 24 字节尾部为：索引偏移、数据项数量、魔数
 class TableBuilder {
  public:
   TableBuilder(Env* env, const std::string& fname);
@@ -64,8 +64,8 @@ class Table {
     bool Valid() const;
     void SeekToFirst();
     void Next();
-    Slice key() const;    // internal key
-    Slice value() const;  // user value
+    Slice key() const;    // 内部键
+    Slice value() const;  // 用户值
     Status status() const { return status_; }
 
    private:
@@ -91,4 +91,4 @@ class Table {
   uint64_t number_ = 0;
 };
 
-}  // namespace minikv
+}  // 命名空间 minikv

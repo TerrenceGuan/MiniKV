@@ -29,7 +29,7 @@ const Table& GetTable() {
   return table;
 }
 
-}  // namespace
+}  // 命名空间
 
 uint32_t Extend(uint32_t crc, const char* data, size_t n) {
   const uint32_t* table = GetTable().data;
@@ -42,5 +42,5 @@ uint32_t Extend(uint32_t crc, const char* data, size_t n) {
 
 uint32_t Value(const char* data, size_t n) { return Extend(0, data, n); }
 
-}  // namespace crc32c
-}  // namespace minikv
+}  // 命名空间 crc32c
+}  // 命名空间 minikv

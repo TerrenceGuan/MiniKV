@@ -1,19 +1,19 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+#include <string>
+
 #include "cluster/shard_cluster.h"
 #include "minikv/status.h"
 #include "raft/node.h"
 #include "rpc/client.h"
 #include "rpc/server.h"
 
-#include <atomic>
-#include <cstdint>
-#include <string>
-
 namespace minikv {
 namespace cluster {
 
-// Adapts the cluster API to the KV messages defined by the RPC protocol.
+// 将集群 API 适配为 RPC 协议定义的 KV 消息。
 class KvRpcService {
  public:
   explicit KvRpcService(ShardCluster* cluster) : cluster_(cluster) {}
@@ -25,8 +25,8 @@ class KvRpcService {
   ShardCluster* cluster_;
 };
 
-// RPC facade for one independently deployed Raft replica and its local DB.
-// The same listener accepts both Raft peer traffic and client KV traffic.
+// 独立部署的 Raft 副本及本地 DB 的 RPC 入口。
+// 同一监听端口接收 Raft 节点通信和客户端 KV 请求。
 class RaftKvRpcService {
  public:
   RaftKvRpcService(raft::RaftNode* node, DB* db) : node_(node), db_(db) {}
@@ -39,8 +39,7 @@ class RaftKvRpcService {
   DB* db_;
 };
 
-// Network client for Put/Get/Delete. Routing remains server-side so topology
-// changes do not require rebuilding the client.
+// Put/Get/Delete 网络客户端；路由由服务端负责，拓扑变化无需重建客户端。
 class RemoteClusterClient {
  public:
   RemoteClusterClient(std::string host, uint16_t port,
@@ -63,5 +62,5 @@ class RemoteClusterClient {
   std::atomic<uint64_t> next_request_id_{1};
 };
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

@@ -1,14 +1,14 @@
 #include "engine/wal.h"
 
+#include <cstring>
+
 #include "engine/coding.h"
 #include "engine/crc32c.h"
-
-#include <cstring>
 
 namespace minikv {
 namespace {
 
-constexpr size_t kHeaderSize = 8;  // checksum + length
+constexpr size_t kHeaderSize = 8;  // 校验和加长度
 constexpr uint32_t kMaxRecordSize = 64 * 1024 * 1024;
 
 Status ReadExact(SequentialFile* file, char* dst, size_t requested,
@@ -24,7 +24,7 @@ Status ReadExact(SequentialFile* file, char* dst, size_t requested,
   return Status::OK();
 }
 
-}  // namespace
+}  // 命名空间
 
 WalWriter::WalWriter(std::unique_ptr<WritableFile> file)
     : file_(std::move(file)) {}
@@ -62,7 +62,8 @@ Status WalWriter::Close() { return file_->Close(); }
 WalReader::WalReader(std::unique_ptr<SequentialFile> file)
     : file_(std::move(file)) {}
 
-bool WalReader::ReadRecord(Slice* record, std::string* scratch, Status* status) {
+bool WalReader::ReadRecord(Slice* record, std::string* scratch,
+                           Status* status) {
   *status = Status::OK();
   if (eof_) {
     return false;
@@ -123,4 +124,4 @@ bool WalReader::ReadRecord(Slice* record, std::string* scratch, Status* status) 
   return true;
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

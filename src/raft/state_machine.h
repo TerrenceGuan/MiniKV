@@ -12,8 +12,8 @@ namespace minikv {
 namespace raft {
 
 // 命令编码（写入 Raft log.command）。
-// PUT:  "P" + key + '\0' + value
-// DEL:  "D" + key
+// PUT 编码："P" 加 key、空字节和 value
+// DEL 编码："D" 加 key
 class KvCommand {
  public:
   static std::string EncodePut(const std::string& key, const std::string& value);
@@ -43,5 +43,5 @@ class KvStateMachine : public StateMachine {
   std::map<std::string, ValueState> state_;
 };
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

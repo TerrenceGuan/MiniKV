@@ -1,8 +1,3 @@
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -11,13 +6,19 @@
 #include <atomic>
 #include <string>
 
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
+
 namespace {
 
 int Connect(uint16_t port) {
   int fd = ::socket(AF_INET, SOCK_STREAM, 0);
   CHECK(fd >= 0);
   timeval timeout{2, 0};
-  CHECK(::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
+  CHECK(::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ==
+        0);
   sockaddr_in addr{};
   addr.sin_family = AF_INET;
   addr.sin_port = htons(port);
@@ -29,7 +30,8 @@ int Connect(uint16_t port) {
 void SendAll(int fd, const std::string& data) {
   size_t sent = 0;
   while (sent < data.size()) {
-    ssize_t n = ::send(fd, data.data() + sent, data.size() - sent, MSG_NOSIGNAL);
+    ssize_t n =
+        ::send(fd, data.data() + sent, data.size() - sent, MSG_NOSIGNAL);
     CHECK(n > 0);
     sent += static_cast<size_t>(n);
   }
@@ -41,7 +43,7 @@ void ExpectClosed(int fd) {
   ::close(fd);
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   using namespace minikv;
@@ -68,7 +70,7 @@ int main() {
   CHECK_OK(EncodePayload(header, body, &payload));
   CHECK_OK(EncodeFrame(payload, &frame));
 
-  // A TCP write boundary is not a frame boundary. Two frames can share a write.
+  // TCP 写入边界不是帧边界；一次写入可以包含两帧。
   {
     int fd = Connect(server.BoundPort());
     for (size_t i = 0; i < frame.size(); ++i) SendAll(fd, frame.substr(i, 1));
@@ -94,11 +96,23 @@ int main() {
   }
 
   for (std::string bad : {
-           std::string("\x01\x00\x00\x01", 4), // 16 MiB + 1
-           std::string("\x0f\x00\x00\x00", 4), // shorter than RPC header
-           [&] { std::string x = frame; x[4] ^= 0x7f; return x; }(),
-           [&] { std::string x = frame; x[8] = 2; return x; }(),
-           [&] { std::string x = frame; x[10] = 99; return x; }(),
+           std::string("\x01\x00\x00\x01", 4),  // 超过 16 MiB 上限 1 字节
+           std::string("\x0f\x00\x00\x00", 4),  // 短于 RPC 消息头
+           [&] {
+             std::string x = frame;
+             x[4] ^= 0x7f;
+             return x;
+           }(),
+           [&] {
+             std::string x = frame;
+             x[8] = 2;
+             return x;
+           }(),
+           [&] {
+             std::string x = frame;
+             x[10] = 99;
+             return x;
+           }(),
        }) {
     int fd = Connect(server.BoundPort());
     SendAll(fd, bad);
@@ -118,13 +132,14 @@ int main() {
   CHECK_EQ(called.load(), 3);
 
   Ping trailing;
-  CHECK(!DecodePing(std::string("\x01\x00\x00\x00x!", 6),
-                    &trailing).ok());
-  CHECK_OK(EncodePayload(header, std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'),
-                         &payload));
+  CHECK(!DecodePing(std::string("\x01\x00\x00\x00x!", 6), &trailing).ok());
+  CHECK_OK(EncodePayload(
+      header, std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'), &payload));
   CHECK_EQ(payload.size(), kRpcMaxPayload);
-  CHECK(!EncodePayload(header, std::string(kRpcMaxPayload - kRpcHeaderSize + 1, 'x'),
-                       &payload).ok());
+  CHECK(!EncodePayload(header,
+                       std::string(kRpcMaxPayload - kRpcHeaderSize + 1, 'x'),
+                       &payload)
+             .ok());
   server.Stop();
   return minikv::test::Report("test_rpc_frame_boundaries");
 }

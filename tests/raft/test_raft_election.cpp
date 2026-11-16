@@ -24,7 +24,7 @@ minikv::raft::RaftConfig MakeConfig(minikv::raft::NodeId id,
   return c;
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_raft_election (小节 D2 · Raft 选举)");

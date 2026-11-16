@@ -1,13 +1,13 @@
 #pragma once
 
-#include "env.h"
-#include "minikv/slice.h"
-#include "minikv/status.h"
-
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
+
+#include "env.h"
+#include "minikv/slice.h"
+#include "minikv/status.h"
 
 namespace minikv {
 
@@ -33,7 +33,8 @@ class WalReader {
   // 截断的尾记录被忽略；中间损坏则返回 Corruption。
   bool ReadRecord(Slice* record, std::string* scratch, Status* status);
 
-  // 已通过长度、CRC 校验的物理记录末尾偏移。仅在 EOF 且 status OK 时用于续写修复。
+  // 已通过长度、CRC 校验的物理记录末尾偏移。仅在 EOF 且 status OK
+  // 时用于续写修复。
   uint64_t complete_offset() const { return complete_offset_; }
   bool truncated_tail() const { return truncated_tail_; }
 
@@ -44,4 +45,4 @@ class WalReader {
   bool truncated_tail_ = false;
 };
 
-}  // namespace minikv
+}  // 命名空间 minikv

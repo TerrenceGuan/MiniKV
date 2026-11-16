@@ -1,11 +1,3 @@
-#include "cluster/kv_rpc.h"
-#include "raft/node.h"
-#include "raft/transport.h"
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -13,6 +5,14 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+
+#include "cluster/kv_rpc.h"
+#include "raft/node.h"
+#include "raft/transport.h"
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
 
 namespace {
 using namespace minikv;
@@ -35,7 +35,8 @@ class BlockingTransport : public RaftTransport {
                            RaftAppendEntriesResp* resp) override {
     if (block.load()) {
       entered = true;
-      while (!release.load()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      while (!release.load())
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
     *resp = follower->OnAppendEntries(req);
     return Status::OK();
@@ -68,7 +69,7 @@ bool WaitUntil(Predicate predicate) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
   return predicate();
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   using namespace minikv;
@@ -115,7 +116,10 @@ int main() {
   CHECK_OK(WriteFrame(fd, payload));
   CHECK(WaitUntil([&] { return transport.entered.load(); }));
   std::atomic<bool> stop_returned{false};
-  std::thread stopper([&] { server.Stop(); stop_returned = true; });
+  std::thread stopper([&] {
+    server.Stop();
+    stop_returned = true;
+  });
   CHECK(WaitUntil([&] { return !server.Running(); }));
   CHECK(!stop_returned.load());
   CHECK_EQ(server.GetStats().active_handlers, size_t(1));

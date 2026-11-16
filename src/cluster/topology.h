@@ -24,5 +24,5 @@ struct ShardInfo {
 // 集群只读拓扑（排障 / CLI topology）。
 using ClusterTopology = std::vector<ShardInfo>;
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

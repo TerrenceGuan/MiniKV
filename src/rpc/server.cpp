@@ -1,9 +1,5 @@
 #include "rpc/server.h"
 
-#include "rpc/codec.h"
-#include "engine/coding.h"
-#include "minikv/slice.h"
-
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/epoll.h>
@@ -19,6 +15,10 @@
 #include <system_error>
 #include <utility>
 
+#include "engine/coding.h"
+#include "minikv/slice.h"
+#include "rpc/codec.h"
+
 namespace minikv {
 namespace rpc {
 namespace {
@@ -31,20 +31,42 @@ Status ValidateRequest(MsgType type, const std::string& body) {
     case MsgType::kPing: {
       Slice remaining(body), nonce;
       return GetLengthPrefixedSlice(&remaining, &nonce) && remaining.empty()
-          ? Status::OK() : Status::Corruption("invalid Ping");
+                 ? Status::OK()
+                 : Status::Corruption("invalid Ping");
     }
-    case MsgType::kKvPutReq: { KvPutReq v; return DecodeKvPutReq(body, &v); }
-    case MsgType::kKvGetReq: { KvGetReq v; return DecodeKvGetReq(body, &v); }
-    case MsgType::kKvDeleteReq: { KvDeleteReq v; return DecodeKvDeleteReq(body, &v); }
-    case MsgType::kRaftRequestVoteReq: { RaftRequestVoteReq v; return DecodeRaftRequestVoteReq(body, &v); }
-    case MsgType::kRaftAppendEntriesReq: { RaftAppendEntriesReq v; return DecodeRaftAppendEntriesReq(body, &v); }
-    case MsgType::kRaftInstallSnapshotReq: { RaftInstallSnapshotReq v; return DecodeRaftInstallSnapshotReq(body, &v); }
-    case MsgType::kHello: return body == std::string(1, '\x02')
-        ? Status::OK() : Status::Corruption("invalid Hello");
-    default: return Status::Corruption("unexpected request type");
+    case MsgType::kKvPutReq: {
+      KvPutReq v;
+      return DecodeKvPutReq(body, &v);
+    }
+    case MsgType::kKvGetReq: {
+      KvGetReq v;
+      return DecodeKvGetReq(body, &v);
+    }
+    case MsgType::kKvDeleteReq: {
+      KvDeleteReq v;
+      return DecodeKvDeleteReq(body, &v);
+    }
+    case MsgType::kRaftRequestVoteReq: {
+      RaftRequestVoteReq v;
+      return DecodeRaftRequestVoteReq(body, &v);
+    }
+    case MsgType::kRaftAppendEntriesReq: {
+      RaftAppendEntriesReq v;
+      return DecodeRaftAppendEntriesReq(body, &v);
+    }
+    case MsgType::kRaftInstallSnapshotReq: {
+      RaftInstallSnapshotReq v;
+      return DecodeRaftInstallSnapshotReq(body, &v);
+    }
+    case MsgType::kHello:
+      return body == std::string(1, '\x02')
+                 ? Status::OK()
+                 : Status::Corruption("invalid Hello");
+    default:
+      return Status::Corruption("unexpected request type");
   }
 }
-}  // namespace
+}  // 命名空间
 
 struct RpcServer::Connection {
   enum class Phase { kReceiving, kHandling, kResponding };
@@ -122,7 +144,8 @@ Status RpcServer::SetMaxConnections(size_t limit) {
 Status RpcServer::SetPayloadBudget(size_t bytes) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
   if (running_) return Status::InvalidArgument("server running");
-  if (bytes < kRpcMaxPayload) return Status::InvalidArgument("payload budget too small");
+  if (bytes < kRpcMaxPayload)
+    return Status::InvalidArgument("payload budget too small");
   payload_budget_ = bytes;
   return Status::OK();
 }
@@ -130,7 +153,8 @@ Status RpcServer::SetPayloadBudget(size_t bytes) {
 Status RpcServer::SetRequestTimeout(std::chrono::milliseconds timeout) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
   if (running_) return Status::InvalidArgument("server running");
-  if (timeout.count() <= 0) return Status::InvalidArgument("invalid request timeout");
+  if (timeout.count() <= 0)
+    return Status::InvalidArgument("invalid request timeout");
   request_timeout_ = timeout;
   return Status::OK();
 }
@@ -149,7 +173,8 @@ Status RpcServer::SetTimeouts(std::chrono::milliseconds idle,
 Status RpcServer::SetHandlerPool(size_t threads, size_t queue_capacity) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
   if (running_) return Status::InvalidArgument("server running");
-  if (!threads || !queue_capacity) return Status::InvalidArgument("empty handler pool");
+  if (!threads || !queue_capacity)
+    return Status::InvalidArgument("empty handler pool");
   handler_count_ = threads;
   task_capacity_ = queue_capacity;
   return Status::OK();
@@ -189,10 +214,13 @@ RpcServerStats RpcServer::GetStats() const {
 Status RpcServer::Start(const std::string& host, uint16_t port) {
   std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
   if (running_) return Status::InvalidArgument("server already running");
-  if (!handler_ && !context_handler_) return Status::InvalidArgument("handler not set");
+  if (!handler_ && !context_handler_)
+    return Status::InvalidArgument("handler not set");
 
-  const int fd = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-  if (fd < 0) return Status::IOError(std::string("socket: ") + std::strerror(errno));
+  const int fd =
+      ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+  if (fd < 0)
+    return Status::IOError(std::string("socket: ") + std::strerror(errno));
   int yes = 1;
   ::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
   sockaddr_in address{};
@@ -231,8 +259,10 @@ Status RpcServer::Start(const std::string& host, uint16_t port) {
   }
   sockaddr_in bound{};
   socklen_t length = sizeof(bound);
-  bound_port_ = ::getsockname(fd, reinterpret_cast<sockaddr*>(&bound), &length) == 0
-      ? ntohs(bound.sin_port) : port;
+  bound_port_ =
+      ::getsockname(fd, reinterpret_cast<sockaddr*>(&bound), &length) == 0
+          ? ntohs(bound.sin_port)
+          : port;
   listen_fd_ = fd;
   epoll_fd_ = epoll_fd;
   wake_fd_ = wake_fd;
@@ -248,16 +278,20 @@ Status RpcServer::Start(const std::string& host, uint16_t port) {
   } catch (const std::exception& error) {
     running_ = false;
     task_cv_.notify_all();
-    for (auto& thread : handler_threads_) if (thread.joinable()) thread.join();
+    for (auto& thread : handler_threads_)
+      if (thread.joinable()) thread.join();
     handler_threads_.clear();
     {
       std::lock_guard<std::mutex> lock(mu_);
       counters_.active_workers = 0;
       counters_.completed_unjoined_workers = 0;
     }
-    ::close(wake_fd_); wake_fd_ = -1;
-    ::close(epoll_fd_); epoll_fd_ = -1;
-    ::close(listen_fd_); listen_fd_ = -1;
+    ::close(wake_fd_);
+    wake_fd_ = -1;
+    ::close(epoll_fd_);
+    epoll_fd_ = -1;
+    ::close(listen_fd_);
+    listen_fd_ = -1;
     return Status::IOError(std::string("server thread: ") + error.what());
   }
   return Status::OK();
@@ -299,9 +333,18 @@ void RpcServer::Stop() {
     counters_.reassembly_bytes_in_use = 0;
     counters_.response_bytes_in_use = 0;
   }
-  if (listen_fd_ >= 0) { ::close(listen_fd_); listen_fd_ = -1; }
-  if (wake_fd_ >= 0) { ::close(wake_fd_); wake_fd_ = -1; }
-  if (epoll_fd_ >= 0) { ::close(epoll_fd_); epoll_fd_ = -1; }
+  if (listen_fd_ >= 0) {
+    ::close(listen_fd_);
+    listen_fd_ = -1;
+  }
+  if (wake_fd_ >= 0) {
+    ::close(wake_fd_);
+    wake_fd_ = -1;
+  }
+  if (epoll_fd_ >= 0) {
+    ::close(epoll_fd_);
+    epoll_fd_ = -1;
+  }
 }
 
 bool RpcServer::UpdateInterest(Connection& c) {
@@ -313,7 +356,7 @@ bool RpcServer::UpdateInterest(Connection& c) {
 }
 
 void RpcServer::AcceptReady() {
-  // LT leaves the listener ready when more connections remain in the backlog.
+  // LT 模式下，待接纳队列仍有连接时监听 fd 会继续就绪。
   for (int accepted = 0; accepted < kMaxEvents && running_; ++accepted) {
     sockaddr_in peer{};
     socklen_t length = sizeof(peer);
@@ -333,8 +376,11 @@ void RpcServer::AcceptReady() {
     event.data.u64 = id;
     {
       std::lock_guard<std::mutex> lock(mu_);
-      // Admission and Stop's running_ transition share this lock.
-      if (!running_) { ::close(fd); break; }
+      // 接纳连接与 Stop 修改 running_ 共用这把锁。
+      if (!running_) {
+        ::close(fd);
+        break;
+      }
       if (client_fds_.size() >= max_connections_) {
         ++counters_.rejected_connections;
         ++counters_.rejected_capacity;
@@ -389,9 +435,11 @@ void RpcServer::CloseConnection(uint64_t id, bool timed_out) {
 
 bool RpcServer::PrepareNextResponseFrame(Connection& c) {
   if (c.response_fragment_count == 0) {
-    c.response_fragment_count = c.response.size() <= kRpcMaxPayload ? 1 :
-        static_cast<uint32_t>((c.response.size() + kRpcFragmentData - 1) /
-                              kRpcFragmentData);
+    c.response_fragment_count =
+        c.response.size() <= kRpcMaxPayload
+            ? 1
+            : static_cast<uint32_t>((c.response.size() + kRpcFragmentData - 1) /
+                                    kRpcFragmentData);
   }
   if (c.response_fragment_next >= c.response_fragment_count) return false;
   std::string payload;
@@ -415,12 +463,13 @@ bool RpcServer::PrepareNextResponseFrame(Connection& c) {
     }
     c.send_frame_reserved = c.send_frame.size();
     counters_.response_bytes_in_use += c.send_frame_reserved;
-    counters_.peak_response_bytes = std::max(
-        counters_.peak_response_bytes, counters_.response_bytes_in_use);
+    counters_.peak_response_bytes = std::max(counters_.peak_response_bytes,
+                                             counters_.response_bytes_in_use);
   }
   ++c.response_fragment_next;
   c.send_off = 0;
-  c.frame_deadline = std::min(Clock::now() + frame_timeout_, c.request_deadline);
+  c.frame_deadline =
+      std::min(Clock::now() + frame_timeout_, c.request_deadline);
   return true;
 }
 
@@ -433,8 +482,8 @@ bool RpcServer::QueueFrame(Connection& c, const std::string& payload,
       return false;
     }
     counters_.response_bytes_in_use += payload.size();
-    counters_.peak_response_bytes =
-        std::max(counters_.peak_response_bytes, counters_.response_bytes_in_use);
+    counters_.peak_response_bytes = std::max(counters_.peak_response_bytes,
+                                             counters_.response_bytes_in_use);
     c.response_reserved = payload.size();
     c.response = payload;
   }
@@ -458,13 +507,16 @@ void RpcServer::ReadReady(uint64_t id) {
     }
     if (c.discard_remaining) {
       char discard[16384];
-      const size_t want = std::min({budget, c.discard_remaining,
-                                    sizeof(discard)});
+      const size_t want =
+          std::min({budget, c.discard_remaining, sizeof(discard)});
       const ssize_t n = ::recv(c.fd, discard, want, 0);
       if (n > 0) {
         budget -= static_cast<size_t>(n);
         c.discard_remaining -= static_cast<size_t>(n);
-        if (!c.discard_remaining) { CloseConnection(id); return; }
+        if (!c.discard_remaining) {
+          CloseConnection(id);
+          return;
+        }
         continue;
       }
       if (n < 0 && errno == EINTR) continue;
@@ -554,31 +606,46 @@ void RpcServer::ProcessFrame(uint64_t id) {
   RpcHeader header;
   std::string body;
   Status s = DecodePayload(req.substr(0, kRpcHeaderSize), &header, &body);
-  if (!s.ok()) { CloseConnection(id); return; }
+  if (!s.ok()) {
+    CloseConnection(id);
+    return;
+  }
   const bool fragmented = header.type == MsgType::kFragment;
   if (header.type == MsgType::kFragment) {
-    if (!c.negotiated_v2) { CloseConnection(id); return; }
+    if (!c.negotiated_v2) {
+      CloseConnection(id);
+      return;
+    }
     Fragment part;
     s = DecodeFragment(req, &part);
-    if (!s.ok() || part.direction != 0) { CloseConnection(id); return; }
+    if (!s.ok() || part.direction != 0) {
+      CloseConnection(id);
+      return;
+    }
     if (c.fragment_count == 0) {
-      if (part.index != 0) { CloseConnection(id); return; }
+      if (part.index != 0) {
+        CloseConnection(id);
+        return;
+      }
       bool rejected = false;
       {
         std::lock_guard<std::mutex> lock(mu_);
-        const size_t used = counters_.payload_bytes_in_use +
-                            counters_.reassembly_bytes_in_use;
+        const size_t used =
+            counters_.payload_bytes_in_use + counters_.reassembly_bytes_in_use;
         if (used > payload_budget_ || part.total > payload_budget_ - used) {
           ++counters_.rejected_budget;
           rejected = true;
         } else {
           counters_.reassembly_bytes_in_use += part.total;
-          counters_.peak_reassembly_bytes = std::max(
-              counters_.peak_reassembly_bytes,
-              counters_.reassembly_bytes_in_use);
+          counters_.peak_reassembly_bytes =
+              std::max(counters_.peak_reassembly_bytes,
+                       counters_.reassembly_bytes_in_use);
         }
       }
-      if (rejected) { CloseConnection(id); return; }
+      if (rejected) {
+        CloseConnection(id);
+        return;
+      }
       c.reassembly_reserved = part.total;
       c.fragment_request_id = part.request_id;
       c.fragment_count = part.count;
@@ -588,12 +655,16 @@ void RpcServer::ProcessFrame(uint64_t id) {
     if (part.index != c.fragment_next || part.count != c.fragment_count ||
         part.total != c.fragment_total ||
         part.request_id != c.fragment_request_id) {
-      CloseConnection(id); return;
+      CloseConnection(id);
+      return;
     }
     c.logical.append(part.data);
     ++c.fragment_next;
     if (c.fragment_next != c.fragment_count) return;
-    if (c.logical.size() != c.fragment_total) { CloseConnection(id); return; }
+    if (c.logical.size() != c.fragment_total) {
+      CloseConnection(id);
+      return;
+    }
     req = std::move(c.logical);
     c.logical.clear();
     {
@@ -604,18 +675,23 @@ void RpcServer::ProcessFrame(uint64_t id) {
     c.fragment_count = 0;
     c.fragment_next = 0;
   } else if (c.fragment_count != 0) {
-    CloseConnection(id); return;
+    CloseConnection(id);
+    return;
   }
   s = DecodePayload(req, &header, &body);
   if (!s.ok() || !ValidateRequest(header.type, body).ok() ||
       (fragmented && header.request_id != c.fragment_request_id)) {
-    CloseConnection(id); return;
+    CloseConnection(id);
+    return;
   }
   if (header.type == MsgType::kPing) {
     Ping ping;
     if (body.size() <= 64 && DecodePing(body, &ping).ok() &&
         ping.nonce == "MiniKV/v2/hello-probe") {
-      if (fragmented || c.business_seen) { CloseConnection(id); return; }
+      if (fragmented || c.business_seen) {
+        CloseConnection(id);
+        return;
+      }
       RpcHeader reply = header;
       reply.type = MsgType::kPong;
       std::string reply_body, reply_payload;
@@ -628,7 +704,8 @@ void RpcServer::ProcessFrame(uint64_t id) {
   }
   if (header.type == MsgType::kHello) {
     if (fragmented || !c.probed_v2 || c.negotiated_v2 || c.business_seen) {
-      CloseConnection(id); return;
+      CloseConnection(id);
+      return;
     }
     RpcHeader reply = header;
     reply.type = MsgType::kHelloAck;
@@ -639,38 +716,46 @@ void RpcServer::ProcessFrame(uint64_t id) {
     return;
   }
   if (Clock::now() >= c.request_deadline) {
-    CloseConnection(id, true); return;
+    CloseConnection(id, true);
+    return;
   }
   auto payload = std::make_shared<const std::string>(std::move(req));
-  auto context = std::make_shared<RpcRequestContext>(c.request_deadline, payload);
+  auto context =
+      std::make_shared<RpcRequestContext>(c.request_deadline, payload);
   bool rejected = false;
   {
     std::lock_guard<std::mutex> lock(mu_);
-    const size_t used = counters_.payload_bytes_in_use +
-                        counters_.reassembly_bytes_in_use;
+    const size_t used =
+        counters_.payload_bytes_in_use + counters_.reassembly_bytes_in_use;
     if (!running_ || used > payload_budget_ ||
         payload->size() > payload_budget_ - used) {
       ++counters_.rejected_budget;
       rejected = true;
     } else if (tasks_.size() >= task_capacity_ ||
-        contexts_.size() >= task_capacity_ + handler_count_) {
+               contexts_.size() >= task_capacity_ + handler_count_) {
       ++counters_.rejected_queue;
       rejected = true;
     } else {
       counters_.payload_bytes_in_use += payload->size();
-      counters_.peak_payload_bytes = std::max(
-          counters_.peak_payload_bytes, counters_.payload_bytes_in_use);
+      counters_.peak_payload_bytes = std::max(counters_.peak_payload_bytes,
+                                              counters_.payload_bytes_in_use);
       contexts_.emplace(id, context);
       tasks_.push_back(Task{id, context});
       counters_.peak_queued_tasks =
           std::max(counters_.peak_queued_tasks, tasks_.size());
     }
   }
-  if (rejected) { CloseConnection(id); return; }
+  if (rejected) {
+    CloseConnection(id);
+    return;
+  }
   c.context = std::move(context);
   c.business_seen = true;
   c.phase = Connection::Phase::kHandling;
-  if (!UpdateInterest(c)) { CloseConnection(id); return; }
+  if (!UpdateInterest(c)) {
+    CloseConnection(id);
+    return;
+  }
   task_cv_.notify_one();
 }
 
@@ -703,7 +788,8 @@ void RpcServer::HandlerLoop() {
           status = handler_(task.context->Payload(), &response);
         }
       } catch (const std::exception& error) {
-        status = Status::IOError(std::string("handler exception: ") + error.what());
+        status =
+            Status::IOError(std::string("handler exception: ") + error.what());
       } catch (...) {
         status = Status::IOError("handler exception");
       }
@@ -717,7 +803,8 @@ void RpcServer::HandlerLoop() {
       const bool expired = task.context->DeadlineExpired();
       const bool cancelled = task.context->StopRequested();
       RpcRequestCompletion result = RpcRequestCompletion::kHandlerFailed;
-      if (status.ok()) result = RpcRequestCompletion::kBusinessCompleted;
+      if (status.ok())
+        result = RpcRequestCompletion::kBusinessCompleted;
       else if ((expired || cancelled) && !task.context->BusinessStarted())
         result = RpcRequestCompletion::kCancelled;
       if (task.context->PublishOnce(result)) {
@@ -725,12 +812,14 @@ void RpcServer::HandlerLoop() {
           ++counters_.completed_requests;
         else if (result == RpcRequestCompletion::kCancelled)
           ++counters_.cancelled_requests;
-        else ++counters_.failed_requests;
+        else
+          ++counters_.failed_requests;
       }
       if (expired && task.context->MarkTimeoutOnce())
         ++counters_.timed_out_requests;
       if (status.ok() && running_ && !task.context->Cancelled()) {
-        if (response.size() > response_budget_ - counters_.response_bytes_in_use) {
+        if (response.size() >
+            response_budget_ - counters_.response_bytes_in_use) {
           ++counters_.rejected_response_budget;
           completion.status = Status::IOError("response budget exceeded");
         } else {
@@ -741,8 +830,8 @@ void RpcServer::HandlerLoop() {
           completion.response = std::move(response);
         }
       }
-      // Every admitted task reserves one completion slot until the Reactor
-      // consumes it. The queue length cannot exceed the in-flight limit.
+      // 每个接纳的任务预留一个完成槽，直到 Reactor
+      // 消费；队列长度不超过在途上限。
       completions_.push_back(std::move(completion));
     }
     WakeReactor();
@@ -800,8 +889,8 @@ void RpcServer::WriteReady(uint64_t id) {
       return;
     }
     const size_t want = std::min(budget, c.send_frame.size() - c.send_off);
-    ssize_t n = ::send(c.fd, c.send_frame.data() + c.send_off, want,
-                       MSG_NOSIGNAL);
+    ssize_t n =
+        ::send(c.fd, c.send_frame.data() + c.send_off, want, MSG_NOSIGNAL);
     if (n > 0) {
       c.send_off += static_cast<size_t>(n);
       budget -= static_cast<size_t>(n);
@@ -814,7 +903,10 @@ void RpcServer::WriteReady(uint64_t id) {
       c.send_frame.clear();
       c.send_off = 0;
       if (c.response_fragment_next < c.response_fragment_count) {
-        if (!PrepareNextResponseFrame(c)) { CloseConnection(id); return; }
+        if (!PrepareNextResponseFrame(c)) {
+          CloseConnection(id);
+          return;
+        }
         continue;
       }
       const bool business = c.response_is_business;
@@ -838,14 +930,16 @@ void RpcServer::WriteReady(uint64_t id) {
       c.response_is_business = false;
       if (business) ReleaseContext(id);
       c.context.reset();
-      // Probe, Hello and the first business request are one negotiated call.
-      // The server cannot see the client's deadline, but its own request
-      // budget also remains absolute across these control frames.
+      // 探测、Hello 和首个业务请求属于同次协商调用。
+      // 服务端看不到客户端截止时间，但自身请求预算在这些控制帧间也不重置。
       if (business) c.request_deadline = Clock::time_point::max();
       c.frame_deadline = Clock::time_point::max();
       c.idle_deadline = Clock::now() + idle_timeout_;
       c.phase = Connection::Phase::kReceiving;
-      if (!UpdateInterest(c)) { CloseConnection(id); return; }
+      if (!UpdateInterest(c)) {
+        CloseConnection(id);
+        return;
+      }
       return;
     }
     if (n < 0 && errno == EINTR) continue;
@@ -863,8 +957,8 @@ void RpcServer::ScanDeadlines() {
     bool timeout = false;
     if (c.phase == Connection::Phase::kReceiving) {
       timeout = c.length_have == 0 && c.fragment_count == 0
-          ? now >= std::min(c.idle_deadline, c.request_deadline)
-          : now >= std::min(c.frame_deadline, c.request_deadline);
+                    ? now >= std::min(c.idle_deadline, c.request_deadline)
+                    : now >= std::min(c.frame_deadline, c.request_deadline);
     } else if (c.phase == Connection::Phase::kResponding) {
       timeout = now >= std::min(c.frame_deadline, c.request_deadline);
     } else {
@@ -878,17 +972,21 @@ void RpcServer::ScanDeadlines() {
 void RpcServer::ReactorLoop() {
   std::array<epoll_event, kMaxEvents> events{};
   while (running_) {
-    const int count = ::epoll_wait(epoll_fd_, events.data(), kMaxEvents,
-                                   kScanMilliseconds);
+    const int count =
+        ::epoll_wait(epoll_fd_, events.data(), kMaxEvents, kScanMilliseconds);
     if (count < 0 && errno == EINTR) continue;
     if (count < 0) break;
     bool listener_ready = false;
     for (int i = 0; i < count && running_; ++i) {
       const uint64_t id = events[i].data.u64;
-      if (id == 0) { listener_ready = true; continue; }
+      if (id == 0) {
+        listener_ready = true;
+        continue;
+      }
       if (id == 1) {
         uint64_t pending;
-        while (::read(wake_fd_, &pending, sizeof(pending)) > 0) {}
+        while (::read(wake_fd_, &pending, sizeof(pending)) > 0) {
+        }
         continue;
       }
       auto it = connections_.find(id);
@@ -908,5 +1006,5 @@ void RpcServer::ReactorLoop() {
   while (!connections_.empty()) CloseConnection(connections_.begin()->first);
 }
 
-}  // namespace rpc
-}  // namespace minikv
+}  // 命名空间 rpc
+}  // 命名空间 minikv

@@ -46,6 +46,6 @@ int main() {
     CHECK_OK(st);
   }
 
-  // minikv::test::RemoveFileIfExists(path);
+  // 如需清理文件，可调用 minikv::test::RemoveFileIfExists(path)。
   return minikv::test::Report("test_wal");
 }

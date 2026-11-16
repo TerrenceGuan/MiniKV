@@ -27,7 +27,7 @@ class StringStateMachine : public minikv::raft::StateMachine {
   std::string value;
 };
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_raft_tcp");

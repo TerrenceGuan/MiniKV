@@ -39,5 +39,5 @@ struct Snapshot {
   std::string data;
 };
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

@@ -61,7 +61,7 @@ minikv::Status DefaultEchoHandler(const std::string& req_payload,
   return minikv::Status::InvalidArgument("unsupported msg type in test handler");
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_rpc (小节 D1 · RPC 协议)");
@@ -178,7 +178,7 @@ int main() {
     minikv::rpc::RpcClient client;
     CHECK_OK(client.Connect("127.0.0.1", port));
     std::string echoed;
-    CHECK_OK(client.CallPing("mini-kv-d1", &echoed, /*request_id=*/7));
+    CHECK_OK(client.CallPing("mini-kv-d1", &echoed, /* 请求编号 request_id= */7));
     CHECK_EQ(echoed, std::string("mini-kv-d1"));
     client.Close();
   }

@@ -1,10 +1,10 @@
 #pragma once
 
+#include <string>
+
 #include "engine/dbformat.h"
 #include "minikv/slice.h"
 #include "minikv/status.h"
-
-#include <string>
 
 namespace minikv {
 
@@ -44,11 +44,12 @@ class WriteBatch {
   // 将 batch 应用到 MemTable。
   Status InsertInto(MemTable* mem) const;
 
-  static const size_t kHeader = 12;  // seq(8) + count(4)
+  static const size_t kHeader = 12;  // 序号占 8 字节，数量占 4 字节
 
  private:
- // 记录编码：seq(8) + count(4) + [type(1) + key_len(4) + key + value_len(4) + value] * N
+  // 记录编码：seq(8) + count(4) + [type(1) + key_len(4) + key + value_len(4) +
+  // value]，共 N 项
   std::string rep_;
 };
 
-}  // namespace minikv
+}  // 命名空间 minikv

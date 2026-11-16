@@ -93,5 +93,5 @@ class ShardCluster {
   bool open_ = false;
 };
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

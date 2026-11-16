@@ -1,8 +1,3 @@
-#include "rpc/client.h"
-#include "rpc/codec.h"
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -13,6 +8,11 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+
+#include "rpc/client.h"
+#include "rpc/codec.h"
+#include "rpc/server.h"
+#include "tests/testharness.h"
 
 namespace {
 using namespace minikv;
@@ -65,18 +65,16 @@ void CheckDrained(const RpcServer& server) {
   CHECK_EQ(stats.payload_bytes_in_use, size_t(0));
   CHECK_EQ(stats.reassembly_bytes_in_use, size_t(0));
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   using namespace minikv;
   using namespace minikv::rpc;
   {
     RpcServer server;
-    CHECK_OK(server.SetContextHandler([](const std::string& request,
-                                         std::string* response,
-                                         const RpcRequestContext&) {
-      return Echo(request, response);
-    }));
+    CHECK_OK(server.SetContextHandler(
+        [](const std::string& request, std::string* response,
+           const RpcRequestContext&) { return Echo(request, response); }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     int fd = Connect(server.BoundPort());
     char partial = 1;
@@ -99,9 +97,8 @@ int main() {
       Status s = DecodePayload(request, &header, &body);
       if (!s.ok()) return s;
       header.type = MsgType::kPong;
-      return EncodePayload(header,
-                           std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'),
-                           response);
+      return EncodePayload(
+          header, std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'), response);
     }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     int fd = Connect(server.BoundPort());
@@ -113,7 +110,7 @@ int main() {
     }));
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     CHECK_EQ(server.GetStats().responses_sent, uint64_t(0));
-    server.Stop();  // The peer never reads the large response.
+    server.Stop();  // 对端始终不读取大响应。
     auto stats = server.GetStats();
     CHECK_EQ(stats.completed_requests, uint64_t(1));
     CHECK_EQ(stats.responses_sent, uint64_t(0));
@@ -131,9 +128,8 @@ int main() {
       Status s = DecodePayload(request, &header, &body);
       if (!s.ok()) return s;
       header.type = MsgType::kPong;
-      return EncodePayload(header,
-                           std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'),
-                           response);
+      return EncodePayload(
+          header, std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'), response);
     }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     int fd = Connect(server.BoundPort());
@@ -149,12 +145,12 @@ int main() {
   {
     RpcServer server;
     CHECK_OK(server.SetRequestTimeout(std::chrono::milliseconds(30)));
-    CHECK_OK(server.SetContextHandler([](const std::string&, std::string*,
-                                         const RpcRequestContext& context) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(70));
-      CHECK(context.DeadlineExpired());
-      return Status::IOError("handler observed deadline");
-    }));
+    CHECK_OK(server.SetContextHandler(
+        [](const std::string&, std::string*, const RpcRequestContext& context) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(70));
+          CHECK(context.DeadlineExpired());
+          return Status::IOError("handler observed deadline");
+        }));
     CHECK_OK(server.Start("127.0.0.1", 0));
     int fd = Connect(server.BoundPort());
     CHECK_OK(WriteFrame(fd, PingPayload()));
@@ -188,7 +184,10 @@ int main() {
     CHECK_OK(server.Start("127.0.0.1", 0));
     int first = Connect(server.BoundPort());
     CHECK_OK(WriteFrame(first, PingPayload()));
-    CHECK(WaitUntil([&] { std::lock_guard<std::mutex> lock(gate); return entered; }));
+    CHECK(WaitUntil([&] {
+      std::lock_guard<std::mutex> lock(gate);
+      return entered;
+    }));
     int second = Connect(server.BoundPort());
     CHECK(WaitUntil([&] { return server.ActiveConnections() == 2; }));
     std::thread stop_a([&] { server.Stop(); });
@@ -205,7 +204,8 @@ int main() {
     CHECK_EQ(calls.load(), 1);
     auto stats = server.GetStats();
     CHECK_EQ(stats.completed_requests + stats.cancelled_requests +
-             stats.failed_requests, uint64_t(1));
+                 stats.failed_requests,
+             uint64_t(1));
     CheckDrained(server);
     ::close(first);
     ::close(second);
@@ -220,14 +220,16 @@ int main() {
                                           std::string* response,
                                           const RpcRequestContext& context) {
       entered = true;
-      while (!release.load()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      while (!release.load())
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
       cancellation_observed = context.Cancelled();
       CHECK_EQ(context.PayloadBytes(), request.size());
       RpcHeader header;
       std::string body, out;
       CHECK_OK(DecodePayload(request, &header, &body));
       header.type = MsgType::kRaftInstallSnapshotResp;
-      CHECK_OK(EncodeRaftInstallSnapshotResp(RaftInstallSnapshotResp{1, 1}, &out));
+      CHECK_OK(
+          EncodeRaftInstallSnapshotResp(RaftInstallSnapshotResp{1, 1}, &out));
       return EncodePayload(header, out, response);
     }));
     CHECK_OK(server.Start("127.0.0.1", 0));

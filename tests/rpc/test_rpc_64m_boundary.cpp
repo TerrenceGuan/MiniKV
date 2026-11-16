@@ -1,11 +1,12 @@
+#include <sys/resource.h>
+
+#include <atomic>
+#include <chrono>
+
 #include "rpc/client.h"
 #include "rpc/codec.h"
 #include "rpc/server.h"
 #include "tests/testharness.h"
-
-#include <atomic>
-#include <chrono>
-#include <sys/resource.h>
 
 int main() {
   using namespace minikv;
@@ -19,8 +20,8 @@ int main() {
     ++calls;
     RpcHeader header;
     std::string ignored, body;
-    Status s = DecodePayload(request.substr(0, kRpcHeaderSize),
-                             &header, &ignored);
+    Status s =
+        DecodePayload(request.substr(0, kRpcHeaderSize), &header, &ignored);
     if (!s.ok()) return s;
     header.type = MsgType::kPong;
     if (header.request_id == 64) {
@@ -44,8 +45,8 @@ int main() {
   options.enable_v2 = true;
   options.call_timeout = std::chrono::seconds(30);
   RpcClient client(options);
-  const auto deadline = std::chrono::steady_clock::now() +
-                        std::chrono::seconds(30);
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(30);
   CHECK_OK(client.Connect("127.0.0.1", server.BoundPort(), deadline));
   std::string body, request, response;
   CHECK_OK(EncodePing(Ping{std::string(kRpcMaxLogicalBody - 4, 'a')}, &body));
@@ -75,8 +76,9 @@ int main() {
   CHECK_EQ(pong.nonce.front(), 'z');
   CHECK_EQ(pong.nonce.back(), 'z');
   CHECK_EQ(calls.load(), 2);
-  CHECK(!EncodeLogicalPayload(header,
-      std::string(kRpcMaxLogicalBody + 1, 'b'), &response).ok());
+  CHECK(!EncodeLogicalPayload(header, std::string(kRpcMaxLogicalBody + 1, 'b'),
+                              &response)
+             .ok());
   client.Close();
   server.Stop();
   CHECK_EQ(server.GetStats().reassembly_bytes_in_use, size_t(0));

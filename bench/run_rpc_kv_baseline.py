@@ -1,7 +1,7 @@
-"""Run comparable Remote KV Get samples against old and new Release servers.
+"""对旧版和新版 Release 服务端运行同条件 Remote KV Get 样本。
 
-Usage: python3 run_rpc_kv_baseline.py OLD_SERVER NEW_SERVER BENCH OUTPUT_DIR [OPS]
-Each run retains its data directory, server logs, and raw CSV.
+用法：python3 run_rpc_kv_baseline.py OLD_SERVER NEW_SERVER BENCH OUTPUT_DIR [OPS]
+每轮保留数据目录、服务端日志和原始 CSV。
 """
 
 import csv

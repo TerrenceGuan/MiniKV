@@ -1,13 +1,13 @@
-#include "rpc/server.h"
-#include "tests/testharness.h"
-
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include <chrono>
 #include <cerrno>
+#include <chrono>
 #include <thread>
+
+#include "rpc/server.h"
+#include "tests/testharness.h"
 
 namespace {
 int Connect(uint16_t port) {
@@ -20,7 +20,7 @@ int Connect(uint16_t port) {
   CHECK(::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
   return fd;
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   using namespace minikv;
@@ -57,10 +57,11 @@ int main() {
   }
   CHECK_EQ(server.ActiveConnections(), size_t(1));
   int c = Connect(server.BoundPort());
-  CHECK(::send(c, &ch, 1, MSG_NOSIGNAL) == 1);  // partial length header
+  CHECK(::send(c, &ch, 1, MSG_NOSIGNAL) == 1);  // 长度字段只发送了一部分
   const auto stop_start = std::chrono::steady_clock::now();
   server.Stop();
-  CHECK(std::chrono::steady_clock::now() - stop_start < std::chrono::seconds(2));
+  CHECK(std::chrono::steady_clock::now() - stop_start <
+        std::chrono::seconds(2));
   CHECK_EQ(server.ActiveConnections(), size_t(0));
   CHECK(server.GetStats().accepted_connections >= uint64_t(2));
   ::close(b);
@@ -78,7 +79,8 @@ int main() {
     int fd = Connect(deadlines.BoundPort());
     if (partial) CHECK(::send(fd, &ch, 1, MSG_NOSIGNAL) == 1);
     timeval timeout{1, 0};
-    CHECK(::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
+    CHECK(::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+                       sizeof(timeout)) == 0);
     CHECK_EQ(::recv(fd, &ch, 1, 0), static_cast<ssize_t>(0));
     ::close(fd);
   }

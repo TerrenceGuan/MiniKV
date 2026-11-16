@@ -37,4 +37,4 @@ void AppendInternalKey(std::string* result, const Slice& user_key,
   PutFixed64(result, PackSequenceAndType(seq, t));
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

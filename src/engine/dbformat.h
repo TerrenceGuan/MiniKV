@@ -1,11 +1,11 @@
 #pragma once
 
-#include "engine/coding.h"
-#include "minikv/slice.h"
-
 #include <cassert>
 #include <cstdint>
 #include <string>
+
+#include "engine/coding.h"
+#include "minikv/slice.h"
 
 namespace minikv {
 
@@ -16,7 +16,7 @@ enum ValueType : uint8_t {
 };
 
 using SequenceNumber = uint64_t;
-// Internal keys reserve the low 8 bits for ValueType.
+// 内部键的低 8 位保留给 ValueType。
 constexpr SequenceNumber kMaxSequenceNumber = (uint64_t{1} << 56) - 1;
 
 // 打包 sequence 与 type，占 8 字节。
@@ -111,4 +111,4 @@ class LookupKey {
 void AppendInternalKey(std::string* result, const Slice& user_key,
                        SequenceNumber seq, ValueType t);
 
-}  // namespace minikv
+}  // 命名空间 minikv

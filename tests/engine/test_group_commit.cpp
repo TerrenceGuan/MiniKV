@@ -1,8 +1,3 @@
-#include "engine/db_impl.h"
-#include "engine/wal.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <unistd.h>
 
 #include <atomic>
@@ -14,6 +9,11 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "engine/db_impl.h"
+#include "engine/wal.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace fs = std::filesystem;
 namespace {
@@ -50,8 +50,8 @@ minikv::Options GroupOptions(int writers) {
 }
 
 bool WaitUntil(const std::function<bool()>& condition) {
-  const auto deadline = std::chrono::steady_clock::now() +
-                        std::chrono::seconds(5);
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(5);
   while (!condition()) {
     if (std::chrono::steady_clock::now() >= deadline) return false;
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -60,8 +60,8 @@ bool WaitUntil(const std::function<bool()>& condition) {
 }
 
 std::vector<minikv::Status> ConcurrentPuts(minikv::DB* db,
-                                            const std::vector<bool>& sync,
-                                            const std::string& prefix) {
+                                           const std::vector<bool>& sync,
+                                           const std::string& prefix) {
   std::atomic<int> ready{0};
   std::atomic<bool> go{false};
   std::vector<minikv::Status> results(sync.size());
@@ -75,7 +75,8 @@ std::vector<minikv::Status> ConcurrentPuts(minikv::DB* db,
       results[i] = db->Put(w, prefix + std::to_string(i), "value");
     });
   }
-  CHECK(WaitUntil([&] { return ready.load() == static_cast<int>(sync.size()); }));
+  CHECK(
+      WaitUntil([&] { return ready.load() == static_cast<int>(sync.size()); }));
   go = true;
   for (auto& t : threads) t.join();
   return results;
@@ -102,26 +103,25 @@ int CountWalRecords(const std::string& path) {
   return count;
 }
 
-void TestSyncGroup(const std::string& name,
-                   const std::vector<bool>& sync, int expected_syncs) {
+void TestSyncGroup(const std::string& name, const std::vector<bool>& sync,
+                   int expected_syncs) {
   const std::string dir = "testdata/group_commit_" + name;
   fs::remove_all(dir);
   minikv::DB* db = nullptr;
-  CHECK_OK(minikv::DB::Open(GroupOptions(static_cast<int>(sync.size())),
-                            dir, &db));
+  CHECK_OK(
+      minikv::DB::Open(GroupOptions(static_cast<int>(sync.size())), dir, &db));
   wal_syncs = 0;
   const auto results = ConcurrentPuts(db, sync, "key-");
   for (const auto& result : results) CHECK_OK_QUIET(result);
-  minikv::test::Log("  " + name + " WAL fsync count=" +
-                    std::to_string(wal_syncs.load()));
+  minikv::test::Log("  " + name +
+                    " WAL fsync count=" + std::to_string(wal_syncs.load()));
   CHECK_EQ(wal_syncs.load(), expected_syncs);
   CheckKeys(db, "key-", sync.size());
   CHECK_OK(db->Close());
   delete db;
-  CHECK_EQ(CountWalRecords(dir + "/000001.log"),
-           static_cast<int>(sync.size()));
-  CHECK_OK(minikv::DB::Open(GroupOptions(static_cast<int>(sync.size())),
-                            dir, &db));
+  CHECK_EQ(CountWalRecords(dir + "/000001.log"), static_cast<int>(sync.size()));
+  CHECK_OK(
+      minikv::DB::Open(GroupOptions(static_cast<int>(sync.size())), dir, &db));
   CheckKeys(db, "key-", sync.size());
   CHECK_OK(db->Close());
   delete db;
@@ -182,7 +182,7 @@ void TestAppendFailure() {
   CHECK_OK(minikv::DB::Open(GroupOptions(4), dir, &db));
   wal_writes = 0;
   wal_syncs = 0;
-  fail_write_call = 3;  // Header of the second independent WAL record.
+  fail_write_call = 3;  // 第二条独立 WAL 记录的头部。
   const auto results = ConcurrentPuts(db, {true, true, true, true}, "append-");
   fail_write_call = 0;
   for (const auto& result : results) {
@@ -199,8 +199,10 @@ void TestAppendFailure() {
   int recovered = 0;
   for (int i = 0; i < 4; ++i) {
     const auto s = db->Get({}, "append-" + std::to_string(i), &value);
-    if (s.ok()) ++recovered;
-    else CHECK(s.IsNotFound());
+    if (s.ok())
+      ++recovered;
+    else
+      CHECK(s.IsNotFound());
   }
   CHECK_EQ(recovered, 1);
   CHECK_OK(db->Close());
@@ -220,8 +222,8 @@ void TestRotation() {
   for (int t = 0; t < 4; ++t) {
     threads.emplace_back([&, t] {
       for (int i = 0; i < 30; ++i) {
-        const std::string key = "rotation-" + std::to_string(t) + "-" +
-                                std::to_string(i);
+        const std::string key =
+            "rotation-" + std::to_string(t) + "-" + std::to_string(i);
         if (!db->Put({}, key, std::string(256, 'v')).ok()) ++failures;
       }
     });
@@ -233,8 +235,8 @@ void TestRotation() {
   CHECK_OK(minikv::DB::Open(options, dir, &db));
   for (int t = 0; t < 4; ++t) {
     for (int i = 0; i < 30; ++i) {
-      const std::string key = "rotation-" + std::to_string(t) + "-" +
-                              std::to_string(i);
+      const std::string key =
+          "rotation-" + std::to_string(t) + "-" + std::to_string(i);
       std::string value;
       CHECK_OK_QUIET(db->Get({}, key, &value));
       CHECK_EQ_QUIET(value, std::string(256, 'v'));
@@ -271,8 +273,9 @@ void TestCloseWithPausedFlush() {
   std::atomic<int> acknowledged{0};
   std::thread writer([&] {
     for (int i = 0; i < 80; ++i) {
-      if (!db->Put({}, "paused-" + std::to_string(i),
-                   std::string(256, 'v')).ok()) break;
+      if (!db->Put({}, "paused-" + std::to_string(i), std::string(256, 'v'))
+               .ok())
+        break;
       ++acknowledged;
     }
   });
@@ -347,7 +350,7 @@ void TestCloseDrain() {
   delete db;
 }
 
-}  // namespace
+}  // 命名空间
 
 extern "C" int __real_fsync(int fd);
 extern "C" ssize_t __real_write(int fd, const void* buf, size_t count);
@@ -391,7 +394,8 @@ int main() {
   TestSyncGroup("all_false", std::vector<bool>(4, false), 0);
   minikv::test::LogStep("group fsync EIO becomes sticky unknown outcome");
   TestSyncFailure();
-  minikv::test::LogStep("middle Writer WAL append failure retains valid prefix");
+  minikv::test::LogStep(
+      "middle Writer WAL append failure retains valid prefix");
   TestAppendFailure();
   minikv::test::LogStep("partial group Apply is hidden until recovery");
   TestApplyFailure();

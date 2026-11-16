@@ -1,5 +1,3 @@
-#include "env.h"
-
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -7,6 +5,8 @@
 #include <cerrno>
 #include <cstring>
 #include <limits>
+
+#include "env.h"
 
 namespace minikv {
 namespace {
@@ -152,8 +152,7 @@ class PosixEnv : public Env {
 
   Status NewWritableFile(const std::string& fname,
                          std::unique_ptr<WritableFile>* result) override {
-    const int fd =
-        ::open(fname.c_str(), O_CREAT | O_RDWR | O_TRUNC, 0644);
+    const int fd = ::open(fname.c_str(), O_CREAT | O_RDWR | O_TRUNC, 0644);
     if (fd < 0) {
       return PosixError(fname, errno);
     }
@@ -163,8 +162,7 @@ class PosixEnv : public Env {
 
   Status NewAppendableFile(const std::string& fname,
                            std::unique_ptr<WritableFile>* result) override {
-    const int fd =
-        ::open(fname.c_str(), O_CREAT | O_RDWR | O_APPEND, 0644);
+    const int fd = ::open(fname.c_str(), O_CREAT | O_RDWR | O_APPEND, 0644);
     if (fd < 0) {
       return PosixError(fname, errno);
     }
@@ -177,7 +175,7 @@ class PosixEnv : public Env {
   }
 
   Status GetFileSize(const std::string& fname, uint64_t* size) override {
-    struct stat sbuf {};
+    struct stat sbuf{};
     if (::stat(fname.c_str(), &sbuf) != 0) {
       *size = 0;
       return PosixError(fname, errno);
@@ -243,7 +241,7 @@ class PosixEnv : public Env {
   }
 
   bool FileIsDirectory(const std::string& name) override {
-    struct stat sbuf {};
+    struct stat sbuf{};
     if (::stat(name.c_str(), &sbuf) != 0) {
       return false;
     }
@@ -251,11 +249,11 @@ class PosixEnv : public Env {
   }
 };
 
-}  // namespace
+}  // 命名空间
 
 Env* Env::Default() {
   static PosixEnv env;
   return &env;
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

@@ -50,5 +50,5 @@ class ClusterClient {
   std::thread tick_thread_;
 };
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

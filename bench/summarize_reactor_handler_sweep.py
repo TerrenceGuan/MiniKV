@@ -1,4 +1,4 @@
-"""Summarize run_reactor_handler_sweep.py and its per-TID CPU snapshots."""
+"""汇总 run_reactor_handler_sweep.py 及各线程 ID 的 CPU 快照。"""
 
 import csv
 import json
@@ -14,7 +14,7 @@ for row in rows:
     rep = int(row["round"])
     tids = json.loads((root / f"h{handlers}-r{rep}-tid-cpu.json").read_text())
     ordered = sorted((int(k), v) for k, v in tids.items())
-    # RpcServer::Start creates all Handler threads before the Reactor thread.
+    # RpcServer::Start 先创建全部 Handler 线程，再创建 Reactor 线程。
     row["reactor_cpu_ms"] = ordered[-1][1]
     row["handler_cpu_ms"] = sum(v for _, v in ordered[-handlers-1:-1])
 

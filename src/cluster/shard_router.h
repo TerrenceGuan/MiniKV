@@ -26,5 +26,5 @@ inline ShardId ShardOf(const std::string& key, uint32_t num_shards) {
   return static_cast<ShardId>(HashKey(key) % num_shards);
 }
 
-}  // namespace cluster
-}  // namespace minikv
+}  // 命名空间 cluster
+}  // 命名空间 minikv

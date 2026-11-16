@@ -8,7 +8,7 @@ namespace {
 
 constexpr size_t kBlockSize = 4096;
 
-}  // namespace
+}  // 命名空间
 
 Arena::Arena() = default;
 
@@ -71,4 +71,4 @@ char* Arena::AllocateAligned(size_t bytes) {
   return result;
 }
 
-}  // namespace minikv
+}  // 命名空间 minikv

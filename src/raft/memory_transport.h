@@ -67,5 +67,5 @@ class MemoryTransport : public RaftTransport {
   std::map<NodeId, RaftNode*> nodes_;
 };
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

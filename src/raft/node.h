@@ -31,8 +31,7 @@ using ApplyCallback =
 class StateMachine {
  public:
   virtual ~StateMachine() = default;
-  // Apply must be idempotent: a crash may cause the last committed entry to be
-  // delivered again before its applied index is durably recorded.
+  // Apply 必须幂等：已提交条目的应用下标持久化前若崩溃，重启后可能再次交付该条目。
   virtual Status Apply(LogIndex index, Term term,
                        const std::string& command) = 0;
   virtual Status CreateSnapshot(std::string* data) {
@@ -145,5 +144,5 @@ class RaftNode {
   uint64_t rng_state_ = 0;
 };
 
-}  // namespace raft
-}  // namespace minikv
+}  // 命名空间 raft
+}  // 命名空间 minikv

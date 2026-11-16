@@ -78,7 +78,7 @@ void RunBackgroundCrashPoint(const std::string& root,
   CHECK_OK(db->Close());
   delete db;
 }
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_crash_recovery");
@@ -100,7 +100,7 @@ int main() {
       const std::string value(256, static_cast<char>('a' + i % 26));
       if (!db->Put(write_options, key, value).ok()) ::_exit(3);
     }
-    // Deliberately bypass destructors and DB::Close.
+    // 故意绕过析构函数和 DB::Close。
     ::_exit(0);
   }
   int status = 0;

@@ -65,7 +65,7 @@ void TestInsertAndSeek() {
   CHECK(!it.Valid());
 }
 
-}  // namespace
+}  // 命名空间
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_skiplist (小节 S2)");
