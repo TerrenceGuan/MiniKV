@@ -101,6 +101,11 @@ if(MINIKV_BUILD_TOOLS)
   target_include_directories(minikv_rpc_connection_bench PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
+  add_executable(minikv_rpc_reactor_mixed_bench bench/rpc_reactor_mixed_bench.cpp)
+  target_link_libraries(minikv_rpc_reactor_mixed_bench PRIVATE minikv)
+  target_include_directories(minikv_rpc_reactor_mixed_bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(minikv_wal_recovery_scale_bench bench/wal_recovery_scale_bench.cpp)
     target_link_libraries(minikv_wal_recovery_scale_bench PRIVATE minikv)
