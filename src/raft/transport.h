@@ -18,9 +18,9 @@ class RaftTransport {
   virtual Status SendAppendEntries(NodeId to,
                                    const rpc::RaftAppendEntriesReq& req,
                                    rpc::RaftAppendEntriesResp* resp) = 0;
-  virtual Status SendInstallSnapshot(
-      NodeId to, const rpc::RaftInstallSnapshotReq& req,
-      rpc::RaftInstallSnapshotResp* resp) = 0;
+  virtual Status SendInstallSnapshot(NodeId to,
+                                     const rpc::RaftInstallSnapshotReq& req,
+                                     rpc::RaftInstallSnapshotResp* resp) = 0;
 };
 
 }  // 命名空间 raft

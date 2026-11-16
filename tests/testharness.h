@@ -1,13 +1,13 @@
 #pragma once
 
-#include "env.h"
-#include "minikv/status.h"
-
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
 #include <string>
+
+#include "env.h"
+#include "minikv/status.h"
 
 namespace minikv {
 namespace test {
@@ -33,14 +33,16 @@ inline void Check(bool cond, const char* expr, const char* file, int line) {
   if (cond) {
     std::cout << "  [OK]   " << expr << std::endl;
   } else {
-    std::cerr << "  [FAIL] " << file << ":" << line << "  " << expr << std::endl;
+    std::cerr << "  [FAIL] " << file << ":" << line << "  " << expr
+              << std::endl;
     ++FailureCount();
   }
 }
 
 template <typename A, typename B>
-inline void CheckEq(const A& a, const B& b, const char* a_expr, const char* b_expr,
-                    const char* file, int line, bool verbose = true) {
+inline void CheckEq(const A& a, const B& b, const char* a_expr,
+                    const char* b_expr, const char* file, int line,
+                    bool verbose = true) {
   std::ostringstream oa;
   std::ostringstream ob;
   oa << a;
@@ -59,15 +61,15 @@ inline void CheckEq(const A& a, const B& b, const char* a_expr, const char* b_ex
   }
 }
 
-inline void CheckOk(const Status& s, const char* expr, const char* file, int line,
-                    bool verbose = true) {
+inline void CheckOk(const Status& s, const char* expr, const char* file,
+                    int line, bool verbose = true) {
   if (s.ok()) {
     if (verbose) {
       std::cout << "  [OK]   " << expr << " -> OK\n";
     }
   } else {
-    std::cerr << "  [FAIL] " << file << ":" << line << "  " << expr
-              << " -> " << s.ToString() << "\n";
+    std::cerr << "  [FAIL] " << file << ":" << line << "  " << expr << " -> "
+              << s.ToString() << "\n";
     ++FailureCount();
   }
 }
@@ -113,7 +115,8 @@ inline void RemoveFileIfExists(const std::string& path) {
   if (env->FileExists(path)) {
     Status s = env->DeleteFile(path);
     if (!s.ok()) {
-      std::cerr << "RemoveFileIfExists: " << path << " " << s.ToString() << "\n";
+      std::cerr << "RemoveFileIfExists: " << path << " " << s.ToString()
+                << "\n";
     }
   }
 }
@@ -121,8 +124,7 @@ inline void RemoveFileIfExists(const std::string& path) {
 }  // 命名空间 test
 }  // 命名空间 minikv
 
-#define CHECK(x) \
-  ::minikv::test::Check(!!(x), #x, __FILE__, __LINE__)
+#define CHECK(x) ::minikv::test::Check(!!(x), #x, __FILE__, __LINE__)
 
 #define CHECK_EQ(a, b) \
   ::minikv::test::CheckEq((a), (b), #a, #b, __FILE__, __LINE__, true)
@@ -130,8 +132,7 @@ inline void RemoveFileIfExists(const std::string& path) {
 #define CHECK_EQ_QUIET(a, b) \
   ::minikv::test::CheckEq((a), (b), #a, #b, __FILE__, __LINE__, false)
 
-#define CHECK_OK(s) \
-  ::minikv::test::CheckOk((s), #s, __FILE__, __LINE__, true)
+#define CHECK_OK(s) ::minikv::test::CheckOk((s), #s, __FILE__, __LINE__, true)
 
 #define CHECK_OK_QUIET(s) \
   ::minikv::test::CheckOk((s), #s, __FILE__, __LINE__, false)

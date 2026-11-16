@@ -35,8 +35,9 @@ class BlockingTransport : public RaftTransport {
                            RaftAppendEntriesResp* resp) override {
     if (block.load()) {
       entered = true;
-      while (!release.load())
+      while (!release.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      }
     }
     *resp = follower->OnAppendEntries(req);
     return Status::OK();
@@ -59,14 +60,17 @@ class UnusedDB : public DB {
   Status Get(const ReadOptions&, const Slice&, std::string*) override {
     return Status::IOError("unexpected DB Get");
   }
-  Status Close() override { return Status::OK(); }
+  Status Close() override {
+    return Status::OK();
+  }
 };
 
 template <typename Predicate>
 bool WaitUntil(Predicate predicate) {
   auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-  while (!predicate() && std::chrono::steady_clock::now() < until)
+  while (!predicate() && std::chrono::steady_clock::now() < until) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
   return predicate();
 }
 }  // 命名空间

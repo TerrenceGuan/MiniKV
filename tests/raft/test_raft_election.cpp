@@ -1,3 +1,7 @@
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "raft/memory_transport.h"
 #include "raft/node.h"
 #include "raft/rpc_bridge.h"
@@ -7,14 +11,10 @@
 #include "rpc/server.h"
 #include "tests/testharness.h"
 
-#include <memory>
-#include <string>
-#include <vector>
-
 namespace {
 
-minikv::raft::RaftConfig MakeConfig(minikv::raft::NodeId id,
-                                    const std::vector<minikv::raft::NodeId>& peers) {
+minikv::raft::RaftConfig MakeConfig(
+    minikv::raft::NodeId id, const std::vector<minikv::raft::NodeId>& peers) {
   minikv::raft::RaftConfig c;
   c.id = id;
   c.peers = peers;
@@ -27,9 +27,11 @@ minikv::raft::RaftConfig MakeConfig(minikv::raft::NodeId id,
 }  // 命名空间
 
 int main() {
-  minikv::test::LogSection("TEST SUITE: test_raft_election (小节 D2 · Raft 选举)");
+  minikv::test::LogSection(
+      "TEST SUITE: test_raft_election (小节 D2 · Raft 选举)");
 
-  minikv::test::LogStep("unit: RequestVote rejects older term; grants once per term");
+  minikv::test::LogStep(
+      "unit: RequestVote rejects older term; grants once per term");
   {
     minikv::raft::MemoryTransport net;
     minikv::raft::RaftNode node(MakeConfig(1, {2, 3}), &net);
@@ -58,7 +60,8 @@ int main() {
     CHECK_EQ(static_cast<int>(r0.vote_granted), 0);
   }
 
-  minikv::test::LogStep("3-node memory cluster: node1 times out first -> Leader");
+  minikv::test::LogStep(
+      "3-node memory cluster: node1 times out first -> Leader");
   {
     minikv::raft::MemoryTransport net;
     minikv::raft::RaftNode n1(MakeConfig(1, {2, 3}), &net);
@@ -76,7 +79,8 @@ int main() {
     n1.Tick(100);
     CHECK(n1.role() == minikv::raft::Role::kLeader);
     CHECK_EQ(n1.current_term(), static_cast<uint64_t>(1));
-    minikv::test::Log(std::string("  n1 role=") + minikv::raft::RoleName(n1.role()) +
+    minikv::test::Log(std::string("  n1 role=") +
+                      minikv::raft::RoleName(n1.role()) +
                       " term=" + std::to_string(n1.current_term()));
 
     // 同步推进，让 Leader 发心跳，Follower 认可 leader_id。
@@ -91,7 +95,8 @@ int main() {
     minikv::test::Log("  after heartbeat: n2/n3 follow leader=1");
   }
 
-  minikv::test::LogStep("TCP RPC: RequestVote payload via RpcServer -> RaftNode");
+  minikv::test::LogStep(
+      "TCP RPC: RequestVote payload via RpcServer -> RaftNode");
   {
     minikv::raft::MemoryTransport net;
     minikv::raft::RaftNode node(MakeConfig(10, {11}), &net);

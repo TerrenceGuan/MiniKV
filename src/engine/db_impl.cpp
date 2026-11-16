@@ -76,9 +76,13 @@ Status DBImpl::RotateMemTableLog(uint64_t new_log_number) {
   // MANIFEST 引用新 WAL
   // 前，先持久化其文件名；后续目录同步若失败，不能保证该顺序。
   s = log_->Sync();
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   s = env_->SyncDir(dbname_);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   prev_log_number_ = old_log_number;
   // 先公布“当前 WAL + 前一个 WAL”；只有 flush 安装 SST 后，前一个 WAL
   // 才能退役。
@@ -194,14 +198,22 @@ Status DBImpl::Recover() {
     std::unique_ptr<WritableFile> bootstrap_file;
     s = env_->NewWritableFile(LogFileName(dbname_, log_number_),
                               &bootstrap_file);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     WalWriter bootstrap(std::move(bootstrap_file));
     s = bootstrap.Sync();
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     s = bootstrap.Close();
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     s = env_->SyncDir(dbname_);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     s = PersistManifest();
     if (!s.ok()) {
       return s;
@@ -219,13 +231,19 @@ Status DBImpl::Recover() {
     std::unique_ptr<Table::Iterator> it(table->NewIterator());
     for (it->SeekToFirst(); it->Valid(); it->Next()) {
       const Slice key = it->key();
-      if (key.size() < 8) return Status::Corruption("short SST internal key");
+      if (key.size() < 8) {
+        return Status::Corruption("short SST internal key");
+      }
       const SequenceNumber seq =
           DecodeFixed64(key.data() + key.size() - 8) >> 8;
-      if (seq == 0) return Status::Corruption("zero SST sequence");
+      if (seq == 0) {
+        return Status::Corruption("zero SST sequence");
+      }
       replayed_end = std::max(replayed_end, seq);
     }
-    if (!it->status().ok()) return it->status();
+    if (!it->status().ok()) {
+      return it->status();
+    }
   }
 
   std::vector<uint64_t> logs;
@@ -246,7 +264,9 @@ Status DBImpl::Recover() {
 
     std::unique_ptr<SequentialFile> file;
     s = env_->NewSequentialFile(log_path, &file);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     WalReader reader(std::move(file));
     Slice record;
     std::string scratch;
@@ -254,13 +274,17 @@ Status DBImpl::Recover() {
       Status read_status;
       if (!reader.ReadRecord(&record, &scratch, &read_status)) {
         // 正常 EOF 或可忽略的尾部截断结束重放；校验/IO 错误则不能悄悄继续。
-        if (!read_status.ok()) return read_status;
+        if (!read_status.ok()) {
+          return read_status;
+        }
         break;
       }
       WriteBatch batch;
       batch.SetContents(record);
       s = batch.Validate();
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       if (batch.Count() > 0) {
         const SequenceNumber first = batch.Sequence();
         const SequenceNumber limit = std::numeric_limits<uint64_t>::max() >> 8;
@@ -271,7 +295,9 @@ Status DBImpl::Recover() {
       }
       // WAL payload 本身就是 WriteBatch 编码；重放时直接插回恢复用 MemTable。
       s = batch.InsertInto(mem_);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       if (batch.Count() > 0) {
         const SequenceNumber end_seq =
             batch.Sequence() + static_cast<SequenceNumber>(batch.Count()) - 1;
@@ -283,7 +309,9 @@ Status DBImpl::Recover() {
     // 看不到后续完整记录。
     if (number == log_number_ && reader.truncated_tail()) {
       s = env_->TruncateFile(log_path, reader.complete_offset());
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
     }
   }
 
@@ -324,7 +352,9 @@ void DBImpl::BackgroundThreadMain() {
     if (!bg_error_.ok()) {
       bg_work_scheduled_ = false;
       cv_.notify_all();
-      if (shutting_down_) break;
+      if (shutting_down_) {
+        break;
+      }
       continue;
     }
     while (!shutting_down_ && bg_paused_for_test_) {
@@ -401,10 +431,14 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
       table->set_number(sst_number);
     }
   }
-  if (s.ok() && hook) hook("flush_sst_synced");
+  if (s.ok() && hook) {
+    hook("flush_sst_synced");
+  }
   // 新 MANIFEST 引用 SST 前，先持久化 SST 文件名；此处失败时，旧 MANIFEST 和
   // WAL 仍是恢复来源。
-  if (s.ok() && has_entries) s = env_->SyncDir(dbname_);
+  if (s.ok() && has_entries) {
+    s = env_->SyncDir(dbname_);
+  }
 
   lock.lock();
   if (!s.ok()) {
@@ -436,7 +470,9 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
       }
       return s;
     }
-    if (bg_hook_for_test_) bg_hook_for_test_("flush_manifest_installed");
+    if (bg_hook_for_test_) {
+      bg_hook_for_test_("flush_manifest_installed");
+    }
     tables_.push_back(std::move(table));
     const uint64_t obsolete_log = prev_log_number_;
     prev_log_number_ = 0;
@@ -484,9 +520,13 @@ Status DBImpl::CompactSizeTiered(std::unique_lock<std::mutex>& lock) {
       out_table->set_number(out_number);
     }
   }
-  if (s.ok() && hook) hook("compaction_sst_synced");
+  if (s.ok() && hook) {
+    hook("compaction_sst_synced");
+  }
   // 在 MANIFEST 公布新 SST 名称前先持久化目录项；失败时只丢弃尚未被引用的输出。
-  if (s.ok()) s = env_->SyncDir(dbname_);
+  if (s.ok()) {
+    s = env_->SyncDir(dbname_);
+  }
   lock.lock();
 
   if (!s.ok()) {
@@ -512,7 +552,9 @@ Status DBImpl::CompactSizeTiered(std::unique_lock<std::mutex>& lock) {
     }
     return s;
   }
-  if (bg_hook_for_test_) bg_hook_for_test_("compaction_manifest_installed");
+  if (bg_hook_for_test_) {
+    bg_hook_for_test_("compaction_manifest_installed");
+  }
 
   std::vector<std::unique_ptr<Table>> kept;
   kept.reserve(tables_.size() - input_numbers.size() + 1);
@@ -588,11 +630,15 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
   }
 
   std::unique_lock<std::mutex> queue_lock(writers_mutex_);
-  if (closing_) return Status::IOError("not executed: db is closing");
+  if (closing_) {
+    return Status::IOError("not executed: db is closing");
+  }
   if (!coordinator_error_.ok()) {
     return Status::IOError("not executed: " + coordinator_error_.ToString());
   }
-  if (updates->Count() == 0) return Status::OK();
+  if (updates->Count() == 0) {
+    return Status::OK();
+  }
   try {
     waiting_writers_.push_back(&writer);
   } catch (const std::bad_alloc&) {
@@ -614,25 +660,31 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
         size_t bytes = 0;
         size_t members = 0;
         for (PendingWriter* pending : waiting_writers_) {
-          if (members == options_.group_commit_max_writers) break;
+          if (members == options_.group_commit_max_writers) {
+            break;
+          }
           if (members != 0 &&
               (bytes >= options_.group_commit_max_bytes ||
-               pending->wal_bytes > options_.group_commit_max_bytes - bytes))
+               pending->wal_bytes > options_.group_commit_max_bytes - bytes)) {
             break;
+          }
           bytes += pending->wal_bytes;
           ++members;
         }
         if (members == options_.group_commit_max_writers ||
             members < waiting_writers_.size() ||
-            bytes >= options_.group_commit_max_bytes)
+            bytes >= options_.group_commit_max_bytes) {
           break;
+        }
         if (std::chrono::steady_clock::now() >= deadline) {
           deadline_seal = true;
           break;
         }
         writers_cv_.wait_until(queue_lock, deadline);
       }
-      if (writer.done) continue;  // Close 已取消正在收集的组。
+      if (writer.done) {
+        continue;  // Close 已取消正在收集的组。
+      }
 
       group.clear();
       size_t bytes = 0;
@@ -641,8 +693,9 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
         PendingWriter* next = waiting_writers_.front();
         if (!group.empty() &&
             (bytes >= options_.group_commit_max_bytes ||
-             next->wal_bytes > options_.group_commit_max_bytes - bytes))
+             next->wal_bytes > options_.group_commit_max_bytes - bytes)) {
           break;
+        }
         group.push_back(next);
         bytes += next->wal_bytes;
         sync_required |= next->sync;
@@ -652,7 +705,9 @@ Status DBImpl::Write(const WriteOptions& options, WriteBatch* updates) {
       group_stats_.writers += group.size();
       group_stats_.max_writers =
           std::max<uint64_t>(group_stats_.max_writers, group.size());
-      if (deadline_seal) ++group_stats_.deadline_seals;
+      if (deadline_seal) {
+        ++group_stats_.deadline_seals;
+      }
       group_executing_ = true;
       queue_lock.unlock();
       bool storage_error = false;
@@ -701,7 +756,9 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
                             bool sync_required, bool* storage_error) {
   *storage_error = false;
   std::unique_lock<std::mutex> lock(mutex_);
-  if (closed_) return Status::IOError("not executed: db is closed");
+  if (closed_) {
+    return Status::IOError("not executed: db is closed");
+  }
   if (!bg_error_.ok()) {
     *storage_error = true;
     return Status::IOError("not executed: " + bg_error_.ToString());
@@ -715,14 +772,18 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
     }
     writer->updates->SetSequence(end + 1);
     s = writer->updates->Validate();
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     end += count;
   }
 
   // 纯校验必须先于 WAL 轮换和 MANIFEST 更新。
   s = MakeRoomForWrite(lock);
   if (!s.ok()) {
-    if (bg_error_.ok()) bg_error_ = s;
+    if (bg_error_.ok()) {
+      bg_error_ = s;
+    }
     *storage_error = true;
     return Status::IOError("not executed: " + s.ToString());
   }
@@ -732,7 +793,9 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
   for (PendingWriter* writer : group) {
     s = log_->AddRecord(writer->updates->Contents());
     if (!s.ok()) {
-      if (bg_error_.ok()) bg_error_ = s;
+      if (bg_error_.ok()) {
+        bg_error_ = s;
+      }
       *storage_error = true;
       return Status::IOError("outcome unknown: " + s.ToString());
     }
@@ -740,7 +803,9 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
   if (sync_required) {
     s = log_->Sync();
     if (!s.ok()) {
-      if (bg_error_.ok()) bg_error_ = s;
+      if (bg_error_.ok()) {
+        bg_error_ = s;
+      }
       *storage_error = true;
       return Status::IOError("outcome unknown: " + s.ToString());
     }
@@ -751,13 +816,17 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
       if (applied == apply_failure_after_for_test_) {
         apply_failure_after_for_test_ = static_cast<size_t>(-1);
         s = Status::IOError("injected MemTable apply failure");
-        if (bg_error_.ok()) bg_error_ = s;
+        if (bg_error_.ok()) {
+          bg_error_ = s;
+        }
         *storage_error = true;
         return Status::IOError("outcome unknown: " + s.ToString());
       }
       s = writer->updates->InsertInto(mem_);
       if (!s.ok()) {
-        if (bg_error_.ok()) bg_error_ = s;
+        if (bg_error_.ok()) {
+          bg_error_ = s;
+        }
         *storage_error = true;
         return Status::IOError("outcome unknown: " + s.ToString());
       }
@@ -765,7 +834,9 @@ Status DBImpl::ExecuteGroup(const std::vector<PendingWriter*>& group,
     }
   } catch (const std::bad_alloc&) {
     s = Status::IOError("MemTable allocation failed during group apply");
-    if (bg_error_.ok()) bg_error_ = s;
+    if (bg_error_.ok()) {
+      bg_error_ = s;
+    }
     *storage_error = true;
     return Status::IOError("outcome unknown: " + s.ToString());
   }
@@ -821,27 +892,35 @@ Status DBImpl::GetFromTables(const Slice& user_key, std::string* value) {
       best_value = std::move(candidate);
     }
   }
-  if (!any_found) return Status::NotFound(user_key.ToString());
-  if (best_status.ok()) *value = std::move(best_value);
+  if (!any_found) {
+    return Status::NotFound(user_key.ToString());
+  }
+  if (best_status.ok()) {
+    *value = std::move(best_value);
+  }
   return best_status.IsNotFound() ? Status::NotFound(user_key.ToString())
                                   : best_status;
 }
 
 Status DBImpl::Get(const ReadOptions& /* 读取选项 options */, const Slice& key,
                    std::string* value) {
-  if (closing_fast_.load(std::memory_order_acquire))
+  if (closing_fast_.load(std::memory_order_acquire)) {
     return Status::IOError("db is closing");
+  }
   // GetFromTables 可能随机读
   // SST；当前锁覆盖整个读路径，所以磁盘读期间写请求也会等待。
   std::lock_guard<std::mutex> lock(mutex_);
-  if (closing_fast_.load(std::memory_order_acquire))
+  if (closing_fast_.load(std::memory_order_acquire)) {
     return Status::IOError("db is closing");
+  }
   if (closed_) {
     return Status::IOError("db is closed");
   }
   // WAL 或 Apply 失败后，MemTable 可能残留未提交条目；重新 Open
   // 恢复有效状态前拒绝读取。
-  if (!bg_error_.ok()) return bg_error_;
+  if (!bg_error_.ok()) {
+    return bg_error_;
+  }
 
   // 本次读取以当前 last_sequence_ 为上界；并发写入不能让结果混入更晚版本。
   LookupKey lkey(key, last_sequence_);
@@ -871,7 +950,9 @@ Status DBImpl::Get(const ReadOptions& /* 读取选项 options */, const Slice& k
 void DBImpl::WaitForBackgroundForTest() {
   std::unique_lock<std::mutex> lock(mutex_);
   for (;;) {
-    if (!bg_error_.ok()) break;
+    if (!bg_error_.ok()) {
+      break;
+    }
     MaybeScheduleBackgroundWork();
     if (imm_ == nullptr && !bg_work_scheduled_ && !NeedCompactionLocked()) {
       break;
@@ -883,7 +964,9 @@ void DBImpl::WaitForBackgroundForTest() {
 void DBImpl::SetBackgroundPausedForTest(bool paused) {
   std::lock_guard<std::mutex> lock(mutex_);
   bg_paused_for_test_ = paused;
-  if (!paused) cv_.notify_all();
+  if (!paused) {
+    cv_.notify_all();
+  }
 }
 
 void DBImpl::SetBackgroundHookForTest(std::function<void(const char*)> hook) {
@@ -930,7 +1013,9 @@ Status DBImpl::Close() {
       pending->result = Status::IOError("not executed: db is closing");
       pending->done = true;
     }
-    if (!group_executing_) leader_active_ = false;
+    if (!group_executing_) {
+      leader_active_ = false;
+    }
     writers_cv_.notify_all();
   }
   // 已封口 Writer 可能正在等待暂停的 immutable Flush。

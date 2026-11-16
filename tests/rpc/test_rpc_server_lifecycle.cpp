@@ -77,7 +77,9 @@ int main() {
   CHECK_OK(deadlines.Start("127.0.0.1", 0));
   for (bool partial : {false, true}) {
     int fd = Connect(deadlines.BoundPort());
-    if (partial) CHECK(::send(fd, &ch, 1, MSG_NOSIGNAL) == 1);
+    if (partial) {
+      CHECK(::send(fd, &ch, 1, MSG_NOSIGNAL) == 1);
+    }
     timeval timeout{1, 0};
     CHECK(::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
                        sizeof(timeout)) == 0);

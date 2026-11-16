@@ -21,18 +21,23 @@ class FaultFile : public minikv::WritableFile {
   explicit FaultFile(State* state) : state_(state) {}
   minikv::Status Append(const minikv::Slice&) override {
     ++state_->appends;
-    if (state_->appends == state_->fail_append_at)
+    if (state_->appends == state_->fail_append_at) {
       return minikv::Status::IOError("injected append");
+    }
     return minikv::Status::OK();
   }
   minikv::Status Flush() override {
     ++state_->flushes;
-    if (state_->fail_flush) return minikv::Status::IOError("injected flush");
+    if (state_->fail_flush) {
+      return minikv::Status::IOError("injected flush");
+    }
     return minikv::Status::OK();
   }
   minikv::Status Sync() override {
     ++state_->syncs;
-    if (state_->fail_sync) return minikv::Status::IOError("injected fsync");
+    if (state_->fail_sync) {
+      return minikv::Status::IOError("injected fsync");
+    }
     return minikv::Status::OK();
   }
   minikv::Status Close() override {

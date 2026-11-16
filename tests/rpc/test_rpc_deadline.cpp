@@ -43,7 +43,9 @@ int main() {
     // 每次接收超时前都有进展，但整次调用仍会过期。
     const std::string slow("\x20\x00\x00\x00", 4);
     for (char ch : slow) {
-      if (::send(fd, &ch, 1, MSG_NOSIGNAL) != 1) break;
+      if (::send(fd, &ch, 1, MSG_NOSIGNAL) != 1) {
+        break;
+      }
       std::this_thread::sleep_for(std::chrono::milliseconds(80));
     }
     ::close(fd);

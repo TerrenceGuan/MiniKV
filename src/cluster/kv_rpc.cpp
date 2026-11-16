@@ -9,14 +9,22 @@ namespace cluster {
 namespace {
 
 int32_t StatusCode(const Status& s) {
-  if (s.ok()) return 0;
-  if (s.IsNotFound()) return 1;
+  if (s.ok()) {
+    return 0;
+  }
+  if (s.IsNotFound()) {
+    return 1;
+  }
   return 2;
 }
 
 Status DecodeRemoteStatus(int32_t code, const std::string& message) {
-  if (code == 0) return Status::OK();
-  if (code == 1) return Status::NotFound(message);
+  if (code == 0) {
+    return Status::OK();
+  }
+  if (code == 1) {
+    return Status::NotFound(message);
+  }
   return Status::IOError(message);
 }
 
@@ -25,14 +33,16 @@ Status FinishBusiness(Status status, rpc::RpcDeadline deadline,
                       rpc::RpcCallResult* result) {
   if (options.cancelled != nullptr && options.cancelled->load()) {
     status = Status::IOError("rpc cancelled");
-    if (result)
+    if (result) {
       *result = {status, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kCancelled};
+    }
   } else if (std::chrono::steady_clock::now() >= deadline) {
     status = Status::IOError("rpc deadline exceeded");
-    if (result)
+    if (result) {
       *result = {status, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kDeadline};
+    }
   } else if (result) {
     *result = {status,
                status.IsCorruption() ? rpc::RpcCallOutcome::kUnknown
@@ -54,19 +64,27 @@ Status KvRpcService::Handle(const std::string& request_payload,
   rpc::RpcHeader header;
   std::string body;
   Status s = rpc::DecodePayload(request_payload, &header, &body);
-  if (!s.ok()) return s;
-  if (context && context->Cancelled())
+  if (!s.ok()) {
+    return s;
+  }
+  if (context && context->Cancelled()) {
     return Status::IOError("rpc request cancelled");
+  }
   rpc::RpcHeader response_header = header;
   std::string response_body;
 
   if (header.type == rpc::MsgType::kKvPutReq) {
     rpc::KvPutReq req;
     s = rpc::DecodeKvPutReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     Status operation = cluster_->Put(req.key, req.value);
     rpc::KvPutResp resp;
     resp.code = StatusCode(operation);
@@ -76,11 +94,16 @@ Status KvRpcService::Handle(const std::string& request_payload,
   } else if (header.type == rpc::MsgType::kKvGetReq) {
     rpc::KvGetReq req;
     s = rpc::DecodeKvGetReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
+    }
     rpc::KvGetResp resp;
-    if (context) context->MarkBusinessStarted();
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     Status operation = cluster_->Get(req.key, &resp.value);
     resp.code = StatusCode(operation);
     resp.message = operation.ok() ? "" : operation.ToString();
@@ -89,10 +112,15 @@ Status KvRpcService::Handle(const std::string& request_payload,
   } else if (header.type == rpc::MsgType::kKvDeleteReq) {
     rpc::KvDeleteReq req;
     s = rpc::DecodeKvDeleteReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     Status operation = cluster_->Delete(req.key);
     rpc::KvDeleteResp resp;
     resp.code = StatusCode(operation);
@@ -102,7 +130,9 @@ Status KvRpcService::Handle(const std::string& request_payload,
   } else {
     return Status::InvalidArgument("unsupported KV RPC message");
   }
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   return rpc::EncodeLogicalPayload(response_header, response_body,
                                    response_payload);
 }
@@ -116,9 +146,12 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
   rpc::RpcHeader header;
   std::string body;
   Status s = rpc::DecodePayload(request_payload, &header, &body);
-  if (!s.ok()) return s;
-  if (context && context->Cancelled())
+  if (!s.ok()) {
+    return s;
+  }
+  if (context && context->Cancelled()) {
     return Status::IOError("rpc request cancelled");
+  }
   if (header.type == rpc::MsgType::kRaftRequestVoteReq ||
       header.type == rpc::MsgType::kRaftAppendEntriesReq ||
       header.type == rpc::MsgType::kRaftInstallSnapshotReq) {
@@ -131,10 +164,15 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
   if (header.type == rpc::MsgType::kKvPutReq) {
     rpc::KvPutReq req;
     s = rpc::DecodeKvPutReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     Status operation =
         node_->Propose(raft::KvCommand::EncodePut(req.key, req.value), nullptr);
     rpc::KvPutResp resp{StatusCode(operation),
@@ -144,16 +182,23 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
   } else if (header.type == rpc::MsgType::kKvGetReq) {
     rpc::KvGetReq req;
     s = rpc::DecodeKvGetReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
+    }
     rpc::KvGetResp resp;
-    if (context) context->MarkBusinessStarted();
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     Status operation = node_->ConfirmLeadership();
-    if (operation.ok() && context && context->Cancelled())
+    if (operation.ok() && context && context->Cancelled()) {
       operation = Status::IOError("rpc request cancelled");
-    if (operation.ok())
+    }
+    if (operation.ok()) {
       operation = db_->Get(ReadOptions(), req.key, &resp.value);
+    }
     resp.code = StatusCode(operation);
     resp.message = operation.ok() ? "" : operation.ToString();
     s = rpc::EncodeKvGetResp(resp, &response_body);
@@ -161,10 +206,15 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
   } else if (header.type == rpc::MsgType::kKvDeleteReq) {
     rpc::KvDeleteReq req;
     s = rpc::DecodeKvDeleteReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     Status operation =
         node_->Propose(raft::KvCommand::EncodeDelete(req.key), nullptr);
     rpc::KvDeleteResp resp{StatusCode(operation),
@@ -174,7 +224,9 @@ Status RaftKvRpcService::Handle(const std::string& request_payload,
   } else {
     return Status::InvalidArgument("unsupported node RPC message");
   }
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   return rpc::EncodeLogicalPayload(response_header, response_body,
                                    response_payload);
 }
@@ -192,7 +244,9 @@ Status RemoteClusterClient::Call(rpc::MsgType request_type,
   rpc::RpcClient client(options_);
   Status s = client.Connect(host_, port_, deadline);
   if (!s.ok()) {
-    if (result) *result = client.LastResult();
+    if (result) {
+      *result = client.LastResult();
+    }
     return s;
   }
   rpc::RpcHeader header;
@@ -201,29 +255,36 @@ Status RemoteClusterClient::Call(rpc::MsgType request_type,
   std::string request_payload;
   s = rpc::EncodeLogicalPayload(header, request_body, &request_payload);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_payload;
   s = client.Call(request_payload, &response_payload, deadline);
-  if (result) *result = client.LastResult();
-  if (!s.ok()) return s;
+  if (result) {
+    *result = client.LastResult();
+  }
+  if (!s.ok()) {
+    return s;
+  }
   rpc::RpcHeader response_header;
   s = rpc::DecodePayload(response_payload, &response_header, response_body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   if (response_header.type != response_type ||
       response_header.request_id != header.request_id) {
     s = Status::Corruption("unexpected KV RPC response");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   return Status::OK();
@@ -238,15 +299,18 @@ Status RemoteClusterClient::Put(const std::string& key,
   std::string body;
   Status s = rpc::EncodeKvPutReq(req, &body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_body;
   s = Call(rpc::MsgType::kKvPutReq, rpc::MsgType::kKvPutResp, body,
            &response_body, deadline, result);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   rpc::KvPutResp resp;
   s = rpc::DecodeKvPutResp(response_body, &resp);
   return FinishBusiness(
@@ -260,30 +324,38 @@ Status RemoteClusterClient::Get(const std::string& key, std::string* value,
       std::chrono::steady_clock::now() + options_.call_timeout;
   if (value == nullptr) {
     Status s = Status::InvalidArgument("null value output");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   rpc::KvGetReq req{key};
   std::string body;
   Status s = rpc::EncodeKvGetReq(req, &body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_body;
   s = Call(rpc::MsgType::kKvGetReq, rpc::MsgType::kKvGetResp, body,
            &response_body, deadline, result);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   rpc::KvGetResp resp;
   s = rpc::DecodeKvGetResp(response_body, &resp);
-  if (!s.ok()) return FinishBusiness(s, deadline, options_, result);
+  if (!s.ok()) {
+    return FinishBusiness(s, deadline, options_, result);
+  }
   s = DecodeRemoteStatus(resp.code, resp.message);
   s = FinishBusiness(s, deadline, options_, result);
-  if (s.ok()) *value = std::move(resp.value);
+  if (s.ok()) {
+    *value = std::move(resp.value);
+  }
   return s;
 }
 
@@ -295,15 +367,18 @@ Status RemoteClusterClient::Delete(const std::string& key,
   std::string body;
   Status s = rpc::EncodeKvDeleteReq(req, &body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_body;
   s = Call(rpc::MsgType::kKvDeleteReq, rpc::MsgType::kKvDeleteResp, body,
            &response_body, deadline, result);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   rpc::KvDeleteResp resp;
   s = rpc::DecodeKvDeleteResp(response_body, &resp);
   return FinishBusiness(

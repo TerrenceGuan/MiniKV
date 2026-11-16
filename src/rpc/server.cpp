@@ -115,11 +115,15 @@ struct RpcServer::Completion {
 };
 
 RpcServer::RpcServer() = default;
-RpcServer::~RpcServer() { Stop(); }
+RpcServer::~RpcServer() {
+  Stop();
+}
 
 Status RpcServer::SetHandler(RpcHandler handler) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
   handler_ = std::move(handler);
   context_handler_ = nullptr;
   return Status::OK();
@@ -127,7 +131,9 @@ Status RpcServer::SetHandler(RpcHandler handler) {
 
 Status RpcServer::SetContextHandler(ContextRpcHandler handler) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
   context_handler_ = std::move(handler);
   handler_ = nullptr;
   return Status::OK();
@@ -135,26 +141,36 @@ Status RpcServer::SetContextHandler(ContextRpcHandler handler) {
 
 Status RpcServer::SetMaxConnections(size_t limit) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (!limit) return Status::InvalidArgument("zero connection limit");
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (!limit) {
+    return Status::InvalidArgument("zero connection limit");
+  }
   max_connections_ = limit;
   return Status::OK();
 }
 
 Status RpcServer::SetPayloadBudget(size_t bytes) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (bytes < kRpcMaxPayload)
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (bytes < kRpcMaxPayload) {
     return Status::InvalidArgument("payload budget too small");
+  }
   payload_budget_ = bytes;
   return Status::OK();
 }
 
 Status RpcServer::SetRequestTimeout(std::chrono::milliseconds timeout) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (timeout.count() <= 0)
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (timeout.count() <= 0) {
     return Status::InvalidArgument("invalid request timeout");
+  }
   request_timeout_ = timeout;
   return Status::OK();
 }
@@ -162,9 +178,12 @@ Status RpcServer::SetRequestTimeout(std::chrono::milliseconds timeout) {
 Status RpcServer::SetTimeouts(std::chrono::milliseconds idle,
                               std::chrono::milliseconds frame) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (idle.count() <= 0 || frame.count() <= 0)
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (idle.count() <= 0 || frame.count() <= 0) {
     return Status::InvalidArgument("rpc timeouts must be positive");
+  }
   idle_timeout_ = idle;
   frame_timeout_ = frame;
   return Status::OK();
@@ -172,9 +191,12 @@ Status RpcServer::SetTimeouts(std::chrono::milliseconds idle,
 
 Status RpcServer::SetHandlerPool(size_t threads, size_t queue_capacity) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (!threads || !queue_capacity)
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (!threads || !queue_capacity) {
     return Status::InvalidArgument("empty handler pool");
+  }
   handler_count_ = threads;
   task_capacity_ = queue_capacity;
   return Status::OK();
@@ -182,16 +204,24 @@ Status RpcServer::SetHandlerPool(size_t threads, size_t queue_capacity) {
 
 Status RpcServer::SetIoBudget(size_t bytes) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (bytes < 4) return Status::InvalidArgument("I/O budget too small");
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (bytes < 4) {
+    return Status::InvalidArgument("I/O budget too small");
+  }
   io_budget_ = bytes;
   return Status::OK();
 }
 
 Status RpcServer::SetResponseBudget(size_t bytes) {
   std::lock_guard<std::mutex> lock(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server running");
-  if (!bytes) return Status::InvalidArgument("response budget too small");
+  if (running_) {
+    return Status::InvalidArgument("server running");
+  }
+  if (!bytes) {
+    return Status::InvalidArgument("response budget too small");
+  }
   response_budget_ = bytes;
   return Status::OK();
 }
@@ -213,14 +243,18 @@ RpcServerStats RpcServer::GetStats() const {
 
 Status RpcServer::Start(const std::string& host, uint16_t port) {
   std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
-  if (running_) return Status::InvalidArgument("server already running");
-  if (!handler_ && !context_handler_)
+  if (running_) {
+    return Status::InvalidArgument("server already running");
+  }
+  if (!handler_ && !context_handler_) {
     return Status::InvalidArgument("handler not set");
+  }
 
   const int fd =
       ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
-  if (fd < 0)
+  if (fd < 0) {
     return Status::IOError(std::string("socket: ") + std::strerror(errno));
+  }
   int yes = 1;
   ::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
   sockaddr_in address{};
@@ -239,8 +273,12 @@ Status RpcServer::Start(const std::string& host, uint16_t port) {
   const int epoll_fd = ::epoll_create1(EPOLL_CLOEXEC);
   const int wake_fd = ::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
   if (epoll_fd < 0 || wake_fd < 0) {
-    if (epoll_fd >= 0) ::close(epoll_fd);
-    if (wake_fd >= 0) ::close(wake_fd);
+    if (epoll_fd >= 0) {
+      ::close(epoll_fd);
+    }
+    if (wake_fd >= 0) {
+      ::close(wake_fd);
+    }
     ::close(fd);
     return Status::IOError("epoll/eventfd creation failed");
   }
@@ -278,8 +316,11 @@ Status RpcServer::Start(const std::string& host, uint16_t port) {
   } catch (const std::exception& error) {
     running_ = false;
     task_cv_.notify_all();
-    for (auto& thread : handler_threads_)
-      if (thread.joinable()) thread.join();
+    for (auto& thread : handler_threads_) {
+      if (thread.joinable()) {
+        thread.join();
+      }
+    }
     handler_threads_.clear();
     {
       std::lock_guard<std::mutex> lock(mu_);
@@ -298,7 +339,9 @@ Status RpcServer::Start(const std::string& host, uint16_t port) {
 }
 
 void RpcServer::WakeReactor() {
-  if (wake_fd_ < 0) return;
+  if (wake_fd_ < 0) {
+    return;
+  }
   const uint64_t one = 1;
   const ssize_t written = ::write(wake_fd_, &one, sizeof(one));
   (void)written;
@@ -306,16 +349,22 @@ void RpcServer::WakeReactor() {
 
 void RpcServer::Stop() {
   std::lock_guard<std::mutex> lifecycle(lifecycle_mu_);
-  if (listen_fd_ < 0 && !reactor_thread_.joinable() && handler_threads_.empty())
+  if (listen_fd_ < 0 && !reactor_thread_.joinable() &&
+      handler_threads_.empty()) {
     return;
+  }
   {
     std::lock_guard<std::mutex> lock(mu_);
     running_ = false;
-    for (auto& entry : contexts_) entry.second->Cancel();
+    for (auto& entry : contexts_) {
+      entry.second->Cancel();
+    }
   }
   task_cv_.notify_all();
   WakeReactor();
-  if (reactor_thread_.joinable()) reactor_thread_.join();
+  if (reactor_thread_.joinable()) {
+    reactor_thread_.join();
+  }
   for (auto& thread : handler_threads_) {
     if (thread.joinable()) {
       thread.join();
@@ -350,8 +399,12 @@ void RpcServer::Stop() {
 bool RpcServer::UpdateInterest(Connection& c) {
   epoll_event event{};
   event.data.u64 = c.id;
-  if (c.phase == Connection::Phase::kReceiving) event.events = EPOLLIN;
-  if (c.phase == Connection::Phase::kResponding) event.events = EPOLLOUT;
+  if (c.phase == Connection::Phase::kReceiving) {
+    event.events = EPOLLIN;
+  }
+  if (c.phase == Connection::Phase::kResponding) {
+    event.events = EPOLLOUT;
+  }
   return ::epoll_ctl(epoll_fd_, EPOLL_CTL_MOD, c.fd, &event) == 0;
 }
 
@@ -363,7 +416,9 @@ void RpcServer::AcceptReady() {
     const int fd = ::accept4(listen_fd_, reinterpret_cast<sockaddr*>(&peer),
                              &length, SOCK_NONBLOCK | SOCK_CLOEXEC);
     if (fd < 0) {
-      if (errno == EINTR) continue;
+      if (errno == EINTR) {
+        continue;
+      }
       break;
     }
     const uint64_t id = next_connection_id_++;
@@ -405,21 +460,28 @@ void RpcServer::AcceptReady() {
 void RpcServer::ReleaseContext(uint64_t id) {
   std::lock_guard<std::mutex> lock(mu_);
   auto it = contexts_.find(id);
-  if (it == contexts_.end()) return;
+  if (it == contexts_.end()) {
+    return;
+  }
   counters_.payload_bytes_in_use -= it->second->PayloadBytes();
   contexts_.erase(it);
 }
 
 void RpcServer::CloseConnection(uint64_t id, bool timed_out) {
   auto it = connections_.find(id);
-  if (it == connections_.end()) return;
+  if (it == connections_.end()) {
+    return;
+  }
   Connection& c = *it->second;
-  if (c.context) c.context->Cancel();
+  if (c.context) {
+    c.context->Cancel();
+  }
   {
     std::lock_guard<std::mutex> lock(mu_);
     if (timed_out) {
-      if (!c.context || c.context->MarkTimeoutOnce())
+      if (!c.context || c.context->MarkTimeoutOnce()) {
         ++counters_.timed_out_requests;
+      }
     }
     counters_.payload_bytes_in_use -= c.frame_reserved;
     counters_.reassembly_bytes_in_use -= c.reassembly_reserved;
@@ -427,7 +489,9 @@ void RpcServer::CloseConnection(uint64_t id, bool timed_out) {
         c.response_reserved + c.send_frame_reserved;
     client_fds_.erase(c.fd);
   }
-  if (c.phase != Connection::Phase::kHandling) ReleaseContext(id);
+  if (c.phase != Connection::Phase::kHandling) {
+    ReleaseContext(id);
+  }
   ::epoll_ctl(epoll_fd_, EPOLL_CTL_DEL, c.fd, nullptr);
   ::close(c.fd);
   connections_.erase(it);
@@ -441,19 +505,26 @@ bool RpcServer::PrepareNextResponseFrame(Connection& c) {
             : static_cast<uint32_t>((c.response.size() + kRpcFragmentData - 1) /
                                     kRpcFragmentData);
   }
-  if (c.response_fragment_next >= c.response_fragment_count) return false;
+  if (c.response_fragment_next >= c.response_fragment_count) {
+    return false;
+  }
   std::string payload;
   Status s;
   if (c.response.size() <= kRpcMaxPayload) {
     payload = c.response;
   } else {
-    if (!c.negotiated_v2 || c.response.size() > kRpcMaxLogicalPayload)
+    if (!c.negotiated_v2 || c.response.size() > kRpcMaxLogicalPayload) {
       return false;
+    }
     s = EncodeFragment(c.response, 1, c.response_fragment_next, &payload);
-    if (!s.ok()) return false;
+    if (!s.ok()) {
+      return false;
+    }
   }
   s = EncodeFrame(payload, &c.send_frame);
-  if (!s.ok()) return false;
+  if (!s.ok()) {
+    return false;
+  }
   {
     std::lock_guard<std::mutex> lock(mu_);
     if (c.send_frame.size() >
@@ -496,7 +567,9 @@ bool RpcServer::QueueFrame(Connection& c, const std::string& payload,
 
 void RpcServer::ReadReady(uint64_t id) {
   auto found = connections_.find(id);
-  if (found == connections_.end()) return;
+  if (found == connections_.end()) {
+    return;
+  }
   Connection& c = *found->second;
   size_t budget = io_budget_;
   while (budget && c.phase == Connection::Phase::kReceiving && running_) {
@@ -519,8 +592,12 @@ void RpcServer::ReadReady(uint64_t id) {
         }
         continue;
       }
-      if (n < 0 && errno == EINTR) continue;
-      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+      if (n < 0 && errno == EINTR) {
+        continue;
+      }
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        break;
+      }
       CloseConnection(id);
       return;
     }
@@ -530,13 +607,16 @@ void RpcServer::ReadReady(uint64_t id) {
       if (n > 0) {
         const auto now = Clock::now();
         if (c.length_have == 0) {
-          if (c.request_deadline == Clock::time_point::max())
+          if (c.request_deadline == Clock::time_point::max()) {
             c.request_deadline = now + request_timeout_;
+          }
           c.frame_deadline = std::min(now + frame_timeout_, c.request_deadline);
         }
         c.length_have += static_cast<size_t>(n);
         budget -= static_cast<size_t>(n);
-        if (c.length_have < 4) continue;
+        if (c.length_have < 4) {
+          continue;
+        }
         const uint32_t length = DecodeFixed32(c.length_bytes);
         if (length < kRpcHeaderSize || length > kRpcMaxPayload) {
           CloseConnection(id);
@@ -565,8 +645,12 @@ void RpcServer::ReadReady(uint64_t id) {
         c.frame_have = 0;
         continue;
       }
-      if (n < 0 && errno == EINTR) continue;
-      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+      if (n < 0 && errno == EINTR) {
+        continue;
+      }
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        break;
+      }
       CloseConnection(id);
       return;
     }
@@ -577,12 +661,18 @@ void RpcServer::ReadReady(uint64_t id) {
       budget -= static_cast<size_t>(n);
       if (c.frame_have == c.frame.size()) {
         ProcessFrame(id);
-        if (connections_.find(id) == connections_.end()) return;
+        if (connections_.find(id) == connections_.end()) {
+          return;
+        }
       }
       continue;
     }
-    if (n < 0 && errno == EINTR) continue;
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      break;
+    }
     CloseConnection(id);
     return;
   }
@@ -660,7 +750,9 @@ void RpcServer::ProcessFrame(uint64_t id) {
     }
     c.logical.append(part.data);
     ++c.fragment_next;
-    if (c.fragment_next != c.fragment_count) return;
+    if (c.fragment_next != c.fragment_count) {
+      return;
+    }
     if (c.logical.size() != c.fragment_total) {
       CloseConnection(id);
       return;
@@ -696,9 +788,13 @@ void RpcServer::ProcessFrame(uint64_t id) {
       reply.type = MsgType::kPong;
       std::string reply_body, reply_payload;
       s = EncodePong(Pong{"MiniKV/v2/available"}, &reply_body);
-      if (s.ok()) s = EncodePayload(reply, reply_body, &reply_payload);
+      if (s.ok()) {
+        s = EncodePayload(reply, reply_body, &reply_payload);
+      }
       c.probed_v2 = true;
-      if (!s.ok() || !QueueFrame(c, reply_payload, false)) CloseConnection(id);
+      if (!s.ok() || !QueueFrame(c, reply_payload, false)) {
+        CloseConnection(id);
+      }
       return;
     }
   }
@@ -712,7 +808,9 @@ void RpcServer::ProcessFrame(uint64_t id) {
     std::string reply_payload;
     s = EncodePayload(reply, std::string(1, '\x02'), &reply_payload);
     c.negotiated_v2 = true;
-    if (!s.ok() || !QueueFrame(c, reply_payload, false)) CloseConnection(id);
+    if (!s.ok() || !QueueFrame(c, reply_payload, false)) {
+      CloseConnection(id);
+    }
     return;
   }
   if (Clock::now() >= c.request_deadline) {
@@ -766,7 +864,9 @@ void RpcServer::HandlerLoop() {
     {
       std::unique_lock<std::mutex> lock(mu_);
       task_cv_.wait(lock, [&] { return !running_ || !tasks_.empty(); });
-      if (tasks_.empty()) break;
+      if (tasks_.empty()) {
+        break;
+      }
       task = std::move(tasks_.front());
       tasks_.pop_front();
       if (!task.context->Cancelled() && running_) {
@@ -794,29 +894,35 @@ void RpcServer::HandlerLoop() {
         status = Status::IOError("handler exception");
       }
     }
-    if (status.ok() && response.size() > kRpcMaxLogicalPayload)
+    if (status.ok() && response.size() > kRpcMaxLogicalPayload) {
       status = Status::InvalidArgument("response too large");
+    }
     Completion completion{task.id, status, {}, 0};
     {
       std::lock_guard<std::mutex> lock(mu_);
-      if (counted) --counters_.active_handlers;
+      if (counted) {
+        --counters_.active_handlers;
+      }
       const bool expired = task.context->DeadlineExpired();
       const bool cancelled = task.context->StopRequested();
       RpcRequestCompletion result = RpcRequestCompletion::kHandlerFailed;
-      if (status.ok())
+      if (status.ok()) {
         result = RpcRequestCompletion::kBusinessCompleted;
-      else if ((expired || cancelled) && !task.context->BusinessStarted())
+      } else if ((expired || cancelled) && !task.context->BusinessStarted()) {
         result = RpcRequestCompletion::kCancelled;
-      if (task.context->PublishOnce(result)) {
-        if (result == RpcRequestCompletion::kBusinessCompleted)
-          ++counters_.completed_requests;
-        else if (result == RpcRequestCompletion::kCancelled)
-          ++counters_.cancelled_requests;
-        else
-          ++counters_.failed_requests;
       }
-      if (expired && task.context->MarkTimeoutOnce())
+      if (task.context->PublishOnce(result)) {
+        if (result == RpcRequestCompletion::kBusinessCompleted) {
+          ++counters_.completed_requests;
+        } else if (result == RpcRequestCompletion::kCancelled) {
+          ++counters_.cancelled_requests;
+        } else {
+          ++counters_.failed_requests;
+        }
+      }
+      if (expired && task.context->MarkTimeoutOnce()) {
         ++counters_.timed_out_requests;
+      }
       if (status.ok() && running_ && !task.context->Cancelled()) {
         if (response.size() >
             response_budget_ - counters_.response_bytes_in_use) {
@@ -848,7 +954,9 @@ void RpcServer::DrainCompletions() {
     Completion completion;
     {
       std::lock_guard<std::mutex> lock(mu_);
-      if (completions_.empty()) break;
+      if (completions_.empty()) {
+        break;
+      }
       completion = std::move(completions_.front());
       completions_.pop_front();
     }
@@ -874,13 +982,17 @@ void RpcServer::DrainCompletions() {
     }
     c.response = std::move(completion.response);
     c.response_reserved = completion.response_reserved;
-    if (!QueueFrame(c, c.response, true)) CloseConnection(id);
+    if (!QueueFrame(c, c.response, true)) {
+      CloseConnection(id);
+    }
   }
 }
 
 void RpcServer::WriteReady(uint64_t id) {
   auto it = connections_.find(id);
-  if (it == connections_.end()) return;
+  if (it == connections_.end()) {
+    return;
+  }
   Connection& c = *it->second;
   size_t budget = io_budget_;
   while (budget && c.phase == Connection::Phase::kResponding && running_) {
@@ -894,7 +1006,9 @@ void RpcServer::WriteReady(uint64_t id) {
     if (n > 0) {
       c.send_off += static_cast<size_t>(n);
       budget -= static_cast<size_t>(n);
-      if (c.send_off != c.send_frame.size()) continue;
+      if (c.send_off != c.send_frame.size()) {
+        continue;
+      }
       {
         std::lock_guard<std::mutex> lock(mu_);
         counters_.response_bytes_in_use -= c.send_frame_reserved;
@@ -928,11 +1042,15 @@ void RpcServer::WriteReady(uint64_t id) {
       c.response_fragment_count = 0;
       c.response_fragment_next = 0;
       c.response_is_business = false;
-      if (business) ReleaseContext(id);
+      if (business) {
+        ReleaseContext(id);
+      }
       c.context.reset();
       // 探测、Hello 和首个业务请求属于同次协商调用。
       // 服务端看不到客户端截止时间，但自身请求预算在这些控制帧间也不重置。
-      if (business) c.request_deadline = Clock::time_point::max();
+      if (business) {
+        c.request_deadline = Clock::time_point::max();
+      }
       c.frame_deadline = Clock::time_point::max();
       c.idle_deadline = Clock::now() + idle_timeout_;
       c.phase = Connection::Phase::kReceiving;
@@ -942,8 +1060,12 @@ void RpcServer::WriteReady(uint64_t id) {
       }
       return;
     }
-    if (n < 0 && errno == EINTR) continue;
-    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+    if (n < 0 && errno == EINTR) {
+      continue;
+    }
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      break;
+    }
     CloseConnection(id);
     return;
   }
@@ -964,9 +1086,13 @@ void RpcServer::ScanDeadlines() {
     } else {
       timeout = now >= c.request_deadline;
     }
-    if (timeout) expired.push_back(entry.first);
+    if (timeout) {
+      expired.push_back(entry.first);
+    }
   }
-  for (uint64_t id : expired) CloseConnection(id, true);
+  for (uint64_t id : expired) {
+    CloseConnection(id, true);
+  }
 }
 
 void RpcServer::ReactorLoop() {
@@ -974,8 +1100,12 @@ void RpcServer::ReactorLoop() {
   while (running_) {
     const int count =
         ::epoll_wait(epoll_fd_, events.data(), kMaxEvents, kScanMilliseconds);
-    if (count < 0 && errno == EINTR) continue;
-    if (count < 0) break;
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count < 0) {
+      break;
+    }
     bool listener_ready = false;
     for (int i = 0; i < count && running_; ++i) {
       const uint64_t id = events[i].data.u64;
@@ -990,20 +1120,30 @@ void RpcServer::ReactorLoop() {
         continue;
       }
       auto it = connections_.find(id);
-      if (it == connections_.end()) continue;
+      if (it == connections_.end()) {
+        continue;
+      }
       const uint32_t flags = events[i].events;
       if (flags & (EPOLLERR | EPOLLHUP)) {
         CloseConnection(id);
         continue;
       }
-      if (flags & EPOLLIN) ReadReady(id);
-      if (flags & EPOLLOUT) WriteReady(id);
+      if (flags & EPOLLIN) {
+        ReadReady(id);
+      }
+      if (flags & EPOLLOUT) {
+        WriteReady(id);
+      }
     }
     DrainCompletions();
     ScanDeadlines();
-    if (listener_ready && running_) AcceptReady();
+    if (listener_ready && running_) {
+      AcceptReady();
+    }
   }
-  while (!connections_.empty()) CloseConnection(connections_.begin()->first);
+  while (!connections_.empty()) {
+    CloseConnection(connections_.begin()->first);
+  }
 }
 
 }  // 命名空间 rpc

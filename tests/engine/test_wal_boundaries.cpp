@@ -35,7 +35,9 @@ std::vector<size_t> RecordOffsets(const std::string& bytes) {
   while (pos + 8 <= bytes.size()) {
     offsets.push_back(pos);
     const uint32_t length = minikv::DecodeFixed32(bytes.data() + pos + 4);
-    if (length > bytes.size() - pos - 8) break;
+    if (length > bytes.size() - pos - 8) {
+      break;
+    }
     pos += 8 + length;
   }
   return offsets;
@@ -65,12 +67,16 @@ void MakeSixWriteFixture(const std::string& dir) {
   CHECK(child >= 0);
   if (child == 0) {
     minikv::DB* db = nullptr;
-    if (!minikv::DB::Open(TestOptions(), dir, &db).ok()) ::_exit(20);
+    if (!minikv::DB::Open(TestOptions(), dir, &db).ok()) {
+      ::_exit(20);
+    }
     minikv::WriteOptions w;
     w.sync = true;
     for (int i = 1; i <= 6; ++i) {
       const std::string key = "k" + std::to_string(i);
-      if (!db->Put(w, key, "v" + std::to_string(i)).ok()) ::_exit(21);
+      if (!db->Put(w, key, "v" + std::to_string(i)).ok()) {
+        ::_exit(21);
+      }
     }
     // 绕过 DB::Close；退出前六次 fsync 均已完成。
     ::_exit(0);
@@ -86,7 +92,9 @@ void CheckSixKeys(const std::string& dir, int expected_count) {
   const minikv::Status open = minikv::DB::Open(TestOptions(), dir, &db);
   minikv::test::Log("  Open: " + open.ToString());
   CHECK_OK(open);
-  if (!open.ok()) return;
+  if (!open.ok()) {
+    return;
+  }
   for (int i = 1; i <= 6; ++i) {
     const std::string key = "k" + std::to_string(i);
     std::string value;
@@ -95,7 +103,9 @@ void CheckSixKeys(const std::string& dir, int expected_count) {
                       (s.ok() ? " value=" + value : ""));
     if (i <= expected_count) {
       CHECK_OK_QUIET(s);
-      if (s.ok()) CHECK_EQ_QUIET(value, "v" + std::to_string(i));
+      if (s.ok()) {
+        CHECK_EQ_QUIET(value, "v" + std::to_string(i));
+      }
     } else {
       CHECK(s.IsNotFound());
     }
@@ -122,7 +132,9 @@ void TestPhysicalBoundaries(const std::string& root) {
   const std::string original = ReadBytes(source + "/000001.log");
   const auto offsets = RecordOffsets(original);
   CHECK_EQ(offsets.size(), size_t(6));
-  if (offsets.size() != 6) return;
+  if (offsets.size() != 6) {
+    return;
+  }
   minikv::test::Log("  WAL bytes=" + std::to_string(original.size()) +
                     " record3=" + std::to_string(offsets[2]) +
                     " record6=" + std::to_string(offsets[5]));
@@ -133,10 +145,11 @@ void TestPhysicalBoundaries(const std::string& root) {
     const std::string dir = root + "/" + name;
     CopyDb(source, dir);
     WriteBytes(dir + "/000001.log", bytes);
-    if (corruption)
+    if (corruption) {
       CheckCorruption(dir);
-    else
+    } else {
       CheckSixKeys(dir, keys);
+    }
   };
 
   run("full_control", original, 6, false);
@@ -189,14 +202,16 @@ void CheckBatch(const std::string& dir, bool changed) {
   const auto s = minikv::DB::Open(TestOptions(), dir, &db);
   minikv::test::Log("  Open: " + s.ToString());
   CHECK_OK(s);
-  if (!s.ok()) return;
+  if (!s.ok()) {
+    return;
+  }
   std::string value;
   CHECK_OK(db->Get({}, "a", &value));
   CHECK_EQ(value, changed ? std::string("new") : std::string("old"));
   const auto b = db->Get({}, "b", &value);
-  if (changed)
+  if (changed) {
     CHECK(b.IsNotFound());
-  else {
+  } else {
     CHECK_OK(b);
     CHECK_EQ(value, std::string("keep"));
   }
@@ -204,8 +219,9 @@ void CheckBatch(const std::string& dir, bool changed) {
   if (changed) {
     CHECK_OK(c);
     CHECK_EQ(value, std::string("added"));
-  } else
+  } else {
     CHECK(c.IsNotFound());
+  }
   CHECK_OK(db->Close());
   delete db;
 }

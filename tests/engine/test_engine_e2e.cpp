@@ -1,8 +1,8 @@
+#include <string>
+
 #include "bench/bench_common.h"
 #include "engine/db_impl.h"
 #include "tests/testharness.h"
-
-#include <string>
 
 namespace {
 
@@ -13,7 +13,8 @@ void CleanupDb(const std::string& dbname) {
 }  // 命名空间
 
 int main() {
-  minikv::test::LogSection("TEST SUITE: test_engine_e2e (小节 S9 · 整机串测+Bench)");
+  minikv::test::LogSection(
+      "TEST SUITE: test_engine_e2e (小节 S9 · 整机串测+Bench)");
 
   const std::string root = minikv::test::MakeTestDir("engine_e2e");
   const std::string dbname = root + "/kv";
@@ -28,7 +29,8 @@ int main() {
   constexpr size_t kValSize = 64;
 
   // ---------- 功能串测：走完 LSM 主链路 ----------
-  minikv::test::LogStep("E2E open MiniKV with small write_buffer (force flush/compaction)");
+  minikv::test::LogStep(
+      "E2E open MiniKV with small write_buffer (force flush/compaction)");
   minikv::Options options;
   options.create_if_missing = true;
   options.write_buffer_size = 8 * 1024;
@@ -56,9 +58,9 @@ int main() {
 
   minikv::test::LogStep("wait background flush/compaction");
   impl->WaitForBackgroundForTest();
-  minikv::test::Log("  sst_count=" + std::to_string(impl->SstCountForTest()) +
-                    " compaction_count=" +
-                    std::to_string(impl->CompactionCountForTest()));
+  minikv::test::Log(
+      "  sst_count=" + std::to_string(impl->SstCountForTest()) +
+      " compaction_count=" + std::to_string(impl->CompactionCountForTest()));
   CHECK(impl->SstCountForTest() >= 1);
 
   minikv::test::LogStep("point Get all keys");
@@ -102,9 +104,10 @@ int main() {
       CHECK_EQ_QUIET(value, minikv::bench::MakeValue(i, kValSize));
     }
   }
-  minikv::test::Log("  verified keys: deleted=" + std::to_string(expect_deleted) +
-                    " overwritten=" + std::to_string(expect_overwritten) +
-                    " original=" + std::to_string(expect_original));
+  minikv::test::Log(
+      "  verified keys: deleted=" + std::to_string(expect_deleted) +
+      " overwritten=" + std::to_string(expect_overwritten) +
+      " original=" + std::to_string(expect_original));
 
   minikv::test::LogStep("close + reopen (MANIFEST/SST/WAL full path)");
   CHECK_OK(db->Close());

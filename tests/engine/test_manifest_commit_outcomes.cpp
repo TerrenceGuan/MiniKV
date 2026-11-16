@@ -24,23 +24,28 @@ class FaultWritableFile : public minikv::WritableFile {
       : delegate_(std::move(delegate)), fault_(fault) {}
 
   minikv::Status Append(const minikv::Slice& data) override {
-    if (fault_ == Fault::kAppend)
+    if (fault_ == Fault::kAppend) {
       return minikv::Status::IOError("injected MANIFEST append");
+    }
     return delegate_->Append(data);
   }
 
-  minikv::Status Flush() override { return delegate_->Flush(); }
+  minikv::Status Flush() override {
+    return delegate_->Flush();
+  }
 
   minikv::Status Sync() override {
-    if (fault_ == Fault::kSync)
+    if (fault_ == Fault::kSync) {
       return minikv::Status::IOError("injected MANIFEST fsync");
+    }
     return delegate_->Sync();
   }
 
   minikv::Status Close() override {
     const auto actual = delegate_->Close();
-    if (fault_ == Fault::kClose)
+    if (fault_ == Fault::kClose) {
       return minikv::Status::IOError("injected MANIFEST close");
+    }
     return actual;
   }
 
@@ -67,11 +72,14 @@ class FaultEnv : public minikv::Env {
   minikv::Status NewWritableFile(
       const std::string& path,
       std::unique_ptr<minikv::WritableFile>* result) override {
-    if (fault_ == Fault::kCreate)
+    if (fault_ == Fault::kCreate) {
       return minikv::Status::IOError("injected MANIFEST.tmp create");
+    }
     std::unique_ptr<minikv::WritableFile> file;
     auto s = delegate_->NewWritableFile(path, &file);
-    if (s.ok()) result->reset(new FaultWritableFile(std::move(file), fault_));
+    if (s.ok()) {
+      result->reset(new FaultWritableFile(std::move(file), fault_));
+    }
     return s;
   }
   minikv::Status NewAppendableFile(
@@ -90,13 +98,15 @@ class FaultEnv : public minikv::Env {
   }
   minikv::Status RenameFile(const std::string& src,
                             const std::string& dst) override {
-    if (fault_ == Fault::kRename)
+    if (fault_ == Fault::kRename) {
       return minikv::Status::IOError("injected MANIFEST rename");
+    }
     return delegate_->RenameFile(src, dst);
   }
   minikv::Status SyncDir(const std::string& dirname) override {
-    if (fault_ == Fault::kSyncDir)
+    if (fault_ == Fault::kSyncDir) {
       return minikv::Status::IOError("injected MANIFEST directory fsync");
+    }
     return delegate_->SyncDir(dirname);
   }
   minikv::Status DeleteFile(const std::string& path) override {

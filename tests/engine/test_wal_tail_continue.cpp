@@ -37,10 +37,14 @@ void Run(const std::string& name, size_t tail_bytes) {
   const std::string path = dir + "/000001.log";
   const std::string bytes = ReadBytes(path);
   CHECK(bytes.size() >= 8);
-  if (bytes.size() < 8) return;
+  if (bytes.size() < 8) {
+    return;
+  }
   const size_t first_end = 8 + minikv::DecodeFixed32(bytes.data() + 4);
   CHECK(first_end + 8 < bytes.size());
-  if (first_end + 8 >= bytes.size()) return;
+  if (first_end + 8 >= bytes.size()) {
+    return;
+  }
   const size_t cutoff = first_end + tail_bytes;
   CHECK(cutoff < bytes.size());
   fs::resize_file(path, cutoff);
@@ -52,7 +56,9 @@ void Run(const std::string& name, size_t tail_bytes) {
   const auto first_open = minikv::DB::Open(Options(), dir, &db);
   minikv::test::Log("  first Open: " + first_open.ToString());
   CHECK_OK(first_open);
-  if (!first_open.ok()) return;
+  if (!first_open.ok()) {
+    return;
+  }
   std::string value;
   CHECK_OK(db->Get({}, "before", &value));
   CHECK_EQ(value, std::string("first"));
@@ -67,7 +73,9 @@ void Run(const std::string& name, size_t tail_bytes) {
   const auto second_open = minikv::DB::Open(Options(), dir, &db);
   minikv::test::Log("  second Open: " + second_open.ToString());
   CHECK_OK(second_open);
-  if (!second_open.ok()) return;
+  if (!second_open.ok()) {
+    return;
+  }
   CHECK_OK(db->Get({}, "before", &value));
   CHECK_EQ(value, std::string("first"));
   CHECK(db->Get({}, "lost-tail", &value).IsNotFound());

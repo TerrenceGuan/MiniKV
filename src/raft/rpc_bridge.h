@@ -24,8 +24,9 @@ inline Status HandleRaftRpcPayload(
   if (!s.ok()) {
     return s;
   }
-  if (context && context->Cancelled())
+  if (context && context->Cancelled()) {
     return Status::IOError("rpc request cancelled");
+  }
 
   if (header.type == rpc::MsgType::kRaftRequestVoteReq) {
     rpc::RaftRequestVoteReq req;
@@ -33,9 +34,12 @@ inline Status HandleRaftRpcPayload(
     if (!s.ok()) {
       return s;
     }
-    if (context && context->Cancelled())
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     rpc::RaftRequestVoteResp resp = node->OnRequestVote(req);
     std::string out_body;
     s = rpc::EncodeRaftRequestVoteResp(resp, &out_body);
@@ -53,9 +57,12 @@ inline Status HandleRaftRpcPayload(
     if (!s.ok()) {
       return s;
     }
-    if (context && context->Cancelled())
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     rpc::RaftAppendEntriesResp resp = node->OnAppendEntries(req);
     std::string out_body;
     s = rpc::EncodeRaftAppendEntriesResp(resp, &out_body);
@@ -70,14 +77,21 @@ inline Status HandleRaftRpcPayload(
   if (header.type == rpc::MsgType::kRaftInstallSnapshotReq) {
     rpc::RaftInstallSnapshotReq req;
     s = rpc::DecodeRaftInstallSnapshotReq(body, &req);
-    if (!s.ok()) return s;
-    if (context && context->Cancelled())
+    if (!s.ok()) {
+      return s;
+    }
+    if (context && context->Cancelled()) {
       return Status::IOError("rpc request cancelled");
-    if (context) context->MarkBusinessStarted();
+    }
+    if (context) {
+      context->MarkBusinessStarted();
+    }
     rpc::RaftInstallSnapshotResp resp = node->OnInstallSnapshot(req);
     std::string out_body;
     s = rpc::EncodeRaftInstallSnapshotResp(resp, &out_body);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     rpc::RpcHeader rh = header;
     rh.type = rpc::MsgType::kRaftInstallSnapshotResp;
     return rpc::EncodePayload(rh, out_body, resp_payload);

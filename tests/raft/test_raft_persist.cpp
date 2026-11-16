@@ -1,3 +1,6 @@
+#include <string>
+#include <vector>
+
 #include "env.h"
 #include "minikv/db.h"
 #include "raft/memory_transport.h"
@@ -6,17 +9,13 @@
 #include "raft/storage.h"
 #include "tests/testharness.h"
 
-#include <string>
-#include <vector>
-
 namespace {
 
 class FailingStorage : public minikv::raft::RaftStorageInterface {
  public:
   bool fail_hard = false;
   bool fail_log = false;
-  minikv::Status Load(minikv::raft::Term* term,
-                      minikv::raft::NodeId* voted_for,
+  minikv::Status Load(minikv::raft::Term* term, minikv::raft::NodeId* voted_for,
                       minikv::raft::LogIndex* log_base_index,
                       minikv::raft::Term* log_base_term,
                       std::vector<minikv::raft::LogEntry>* entries,
@@ -39,9 +38,8 @@ class FailingStorage : public minikv::raft::RaftStorageInterface {
     return fail_hard ? minikv::Status::IOError("injected hard-state failure")
                      : minikv::Status::OK();
   }
-  minikv::Status SaveLog(minikv::raft::LogIndex,
-      minikv::raft::Term,
-      const std::vector<minikv::raft::LogEntry>&) override {
+  minikv::Status SaveLog(minikv::raft::LogIndex, minikv::raft::Term,
+                         const std::vector<minikv::raft::LogEntry>&) override {
     return fail_log ? minikv::Status::IOError("injected log failure")
                     : minikv::Status::OK();
   }
@@ -194,7 +192,8 @@ int main() {
   }
 
   // ---------- 基础场景 ----------
-  minikv::test::LogStep("basic: persist hard_state+log across RaftNode restart");
+  minikv::test::LogStep(
+      "basic: persist hard_state+log across RaftNode restart");
   {
     minikv::raft::MemoryTransport net;
     minikv::raft::RaftStorage storage(raft_dir);
@@ -275,9 +274,10 @@ int main() {
     n1.Tick(100);
     CHECK_OK(n1.Propose(minikv::raft::KvCommand::EncodePut("user", "alice"),
                         nullptr));
-    CHECK_OK(n1.Propose(minikv::raft::KvCommand::EncodeDelete("user"), nullptr));
-    CHECK_OK(n1.Propose(minikv::raft::KvCommand::EncodePut("user", "bob"),
-                        nullptr));
+    CHECK_OK(
+        n1.Propose(minikv::raft::KvCommand::EncodeDelete("user"), nullptr));
+    CHECK_OK(
+        n1.Propose(minikv::raft::KvCommand::EncodePut("user", "bob"), nullptr));
 
     std::string value;
     minikv::ReadOptions ro;
@@ -316,13 +316,13 @@ int main() {
       net.Register(&n1);
       CHECK_OK(n1.InitStorage());
       minikv::raft::KvStateMachine sm(db);
-      n1.SetApplyCallback([&](minikv::raft::LogIndex i, minikv::raft::Term t,
-                              const std::string& c) {
-        CHECK_OK_QUIET(sm.Apply(i, t, c));
-      });
+      n1.SetApplyCallback(
+          [&](minikv::raft::LogIndex i, minikv::raft::Term t,
+              const std::string& c) { CHECK_OK_QUIET(sm.Apply(i, t, c)); });
       n1.SetElectionDeadlineForTest(100);
       n1.Tick(100);
-      CHECK_OK(n1.Propose(minikv::raft::KvCommand::EncodePut("x", "1"), nullptr));
+      CHECK_OK(
+          n1.Propose(minikv::raft::KvCommand::EncodePut("x", "1"), nullptr));
       CHECK_EQ(n1.last_applied(), static_cast<uint64_t>(1));
     }
 
@@ -342,13 +342,13 @@ int main() {
       CHECK_EQ(n1.commit_index(), static_cast<uint64_t>(1));
 
       minikv::raft::KvStateMachine sm(db);
-      n1.SetApplyCallback([&](minikv::raft::LogIndex i, minikv::raft::Term t,
-                              const std::string& c) {
-        CHECK_OK_QUIET(sm.Apply(i, t, c));
-      });
+      n1.SetApplyCallback(
+          [&](minikv::raft::LogIndex i, minikv::raft::Term t,
+              const std::string& c) { CHECK_OK_QUIET(sm.Apply(i, t, c)); });
       n1.SetElectionDeadlineForTest(100);
       n1.Tick(100);
-      CHECK_OK(n1.Propose(minikv::raft::KvCommand::EncodePut("x", "2"), nullptr));
+      CHECK_OK(
+          n1.Propose(minikv::raft::KvCommand::EncodePut("x", "2"), nullptr));
       CHECK_EQ(n1.last_applied(), static_cast<uint64_t>(2));
     }
 
@@ -357,7 +357,8 @@ int main() {
     CHECK_EQ(value, std::string("2"));
     CHECK_OK(db->Close());
     delete db;
-    minikv::test::Log("  crash recover: last_applied preserved; new Propose OK");
+    minikv::test::Log(
+        "  crash recover: last_applied preserved; new Propose OK");
   }
 
   minikv::test::LogStep(
@@ -371,7 +372,8 @@ int main() {
     // 写坏 magic
     {
       std::unique_ptr<minikv::WritableFile> f;
-      CHECK_OK(minikv::Env::Default()->NewWritableFile(bad + "/hard_state", &f));
+      CHECK_OK(
+          minikv::Env::Default()->NewWritableFile(bad + "/hard_state", &f));
       CHECK_OK(f->Append("XXXX"));
       CHECK_OK(f->Close());
     }
@@ -383,8 +385,10 @@ int main() {
     minikv::raft::LogIndex base = 0;
     minikv::raft::Term base_term = 0;
     minikv::raft::Snapshot snapshot;
-    CHECK(!storage.Load(&term, &voted, &base, &base_term, &entries, &c, &a,
-                        &snapshot).ok());
+    CHECK(!storage
+               .Load(&term, &voted, &base, &base_term, &entries, &c, &a,
+                     &snapshot)
+               .ok());
 
     CleanupRaftDir(bad);
     minikv::raft::MemoryTransport net;

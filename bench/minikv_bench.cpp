@@ -1,18 +1,17 @@
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
 #include "bench/bench_common.h"
 #include "engine/db_impl.h"
 #include "minikv/db.h"
 #include "minikv/status.h"
 
-#include <cstdlib>
-#include <iostream>
-#include <string>
-
 namespace {
 
 void Usage(const char* argv0) {
   std::cerr
-      << "用法: " << argv0
-      << " [--ops N] [--value-bytes B] [--db DIR]\n"
+      << "用法: " << argv0 << " [--ops N] [--value-bytes B] [--db DIR]\n"
       << "  在相对目录下对 MiniKV / memory_map / simple_wal 做吞吐对比。\n"
       << "  默认: --ops 5000 --value-bytes 100 --db ./data/bench\n";
 }
@@ -132,8 +131,9 @@ int main(int argc, char** argv) {
     w.sync = false;
     const uint64_t a = minikv::bench::NowMicros();
     for (int i = 0; i < ops; ++i) {
-      s = db->Put(w, minikv::bench::MakeKey(i),
-                  minikv::bench::MakeValue(i, static_cast<size_t>(value_bytes)));
+      s = db->Put(
+          w, minikv::bench::MakeKey(i),
+          minikv::bench::MakeValue(i, static_cast<size_t>(value_bytes)));
       if (!s.ok()) {
         std::cerr << s.ToString() << "\n";
         db->Close().ok();
@@ -164,9 +164,10 @@ int main(int argc, char** argv) {
     minikv::bench::PrintStats(
         {"minikv.point_get", static_cast<uint64_t>(ops), d - c});
 
-    std::printf("  minikv.sst_count=%zu compaction_count=%llu\n",
-                impl->SstCountForTest(),
-                static_cast<unsigned long long>(impl->CompactionCountForTest()));
+    std::printf(
+        "  minikv.sst_count=%zu compaction_count=%llu\n",
+        impl->SstCountForTest(),
+        static_cast<unsigned long long>(impl->CompactionCountForTest()));
 
     db->Close().ok();
     delete db;

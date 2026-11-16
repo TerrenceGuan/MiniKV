@@ -10,8 +10,12 @@ namespace {
 
 class CountingHandler : public minikv::WriteBatch::Handler {
  public:
-  void Put(const minikv::Slice&, const minikv::Slice&) override { ++calls; }
-  void Delete(const minikv::Slice&) override { ++calls; }
+  void Put(const minikv::Slice&, const minikv::Slice&) override {
+    ++calls;
+  }
+  void Delete(const minikv::Slice&) override {
+    ++calls;
+  }
   int calls = 0;
 };
 

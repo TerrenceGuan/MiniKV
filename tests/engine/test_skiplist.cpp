@@ -1,16 +1,20 @@
+#include <set>
+#include <string>
+
 #include "engine/arena.h"
 #include "engine/skiplist.h"
 #include "tests/testharness.h"
-
-#include <set>
-#include <string>
 
 namespace {
 
 struct Cmp {
   int operator()(const std::string& a, const std::string& b) const {
-    if (a < b) return -1;
-    if (a > b) return 1;
+    if (a < b) {
+      return -1;
+    }
+    if (a > b) {
+      return 1;
+    }
     return 0;
   }
 };

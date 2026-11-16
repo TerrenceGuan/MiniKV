@@ -38,20 +38,26 @@ std::vector<uint64_t> ReadSsts(const std::string& path) {
   std::ifstream in(path);
   std::vector<uint64_t> numbers;
   std::string line;
-  while (std::getline(in, line))
-    if (line.rfind("sst=", 0) == 0)
+  while (std::getline(in, line)) {
+    if (line.rfind("sst=", 0) == 0) {
       numbers.push_back(std::stoull(line.substr(4)));
+    }
+  }
   return numbers;
 }
 
 bool IsTargetDirectory(int fd) {
   struct stat st{};
-  if (::fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
+  if (::fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+    return false;
+  }
   char link_name[64];
   std::snprintf(link_name, sizeof(link_name), "/proc/self/fd/%d", fd);
   char target[4096];
   const ssize_t n = ::readlink(link_name, target, sizeof(target) - 1);
-  if (n < 0) return false;
+  if (n < 0) {
+    return false;
+  }
   target[n] = '\0';
   return std::string(target).find("manifest_indeterminate_") !=
          std::string::npos;
@@ -94,8 +100,9 @@ extern "C" int __wrap_fsync(int fd) {
       manifest_ssts_at_failed_sync =
           ReadSsts(std::string(target) + "/MANIFEST");
       for (const auto& entry : fs::directory_iterator(target)) {
-        if (entry.path().extension() == ".sst")
+        if (entry.path().extension() == ".sst") {
           sst_files_at_failed_sync.push_back(entry.path().filename().string());
+        }
       }
     }
     arm_directory_sync_failure = false;
@@ -158,8 +165,9 @@ void TestFlush() {
       " SST count=" + std::to_string(manifest.sst_numbers.size()));
   CHECK(!manifest.sst_numbers.empty());
   CHECK_EQ(manifest.prev_log_number, uint64_t(0));
-  for (uint64_t number : manifest.sst_numbers)
+  for (uint64_t number : manifest.sst_numbers) {
     CHECK(fs::exists(minikv::TableFileName(dir, number)));
+  }
   // 目录同步失败后，即使新名称可见，也无法确定持久化的 MANIFEST
   // 版本；保留前一份 WAL。
   CHECK(fs::exists(minikv::LogFileName(dir, 1)));
@@ -223,11 +231,13 @@ void TestCompaction() {
       minikv::LoadManifest(minikv::Env::Default(), dir, &manifest, &found));
   CHECK(found);
   CHECK_EQ(manifest.sst_numbers.size(), size_t(1));
-  for (uint64_t number : manifest_ssts_at_failed_sync)
+  for (uint64_t number : manifest_ssts_at_failed_sync) {
     minikv::test::Log("  MANIFEST SST at failed fsync: " +
                       std::to_string(number));
-  for (const auto& name : sst_files_at_failed_sync)
+  }
+  for (const auto& name : sst_files_at_failed_sync) {
     minikv::test::Log("  SST at failed fsync: " + name);
+  }
   size_t files = 0;
   for (const auto& entry : fs::directory_iterator(dir)) {
     if (entry.path().extension() == ".sst") {
@@ -239,8 +249,9 @@ void TestCompaction() {
     minikv::test::Log("  prior MANIFEST SST: " + std::to_string(number));
     CHECK(fs::exists(minikv::TableFileName(dir, number)));
   }
-  for (uint64_t number : new_ssts_at_rename)
+  for (uint64_t number : new_ssts_at_rename) {
     minikv::test::Log("  new MANIFEST SST: " + std::to_string(number));
+  }
   minikv::test::Log(
       "  Compaction SST files=" + std::to_string(files) +
       " MANIFEST refs=" + std::to_string(manifest.sst_numbers.size()) +

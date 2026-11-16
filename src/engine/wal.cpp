@@ -17,8 +17,12 @@ Status ReadExact(SequentialFile* file, char* dst, size_t requested,
   while (*actual < requested) {
     Slice fragment;
     Status s = file->Read(requested - *actual, &fragment, dst + *actual);
-    if (!s.ok()) return s;
-    if (fragment.empty()) break;
+    if (!s.ok()) {
+      return s;
+    }
+    if (fragment.empty()) {
+      break;
+    }
     *actual += fragment.size();
   }
   return Status::OK();
@@ -55,9 +59,13 @@ Status WalWriter::AddRecord(const Slice& payload) {
   return file_->Flush();
 }
 
-Status WalWriter::Sync() { return file_->Sync(); }
+Status WalWriter::Sync() {
+  return file_->Sync();
+}
 
-Status WalWriter::Close() { return file_->Close(); }
+Status WalWriter::Close() {
+  return file_->Close();
+}
 
 WalReader::WalReader(std::unique_ptr<SequentialFile> file)
     : file_(std::move(file)) {}

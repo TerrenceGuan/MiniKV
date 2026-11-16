@@ -11,7 +11,9 @@
 
 namespace {
 std::atomic<bool> running{true};
-void StopSignal(int) { running.store(false); }
+void StopSignal(int) {
+  running.store(false);
+}
 }  // 命名空间
 
 int main(int argc, char** argv) {

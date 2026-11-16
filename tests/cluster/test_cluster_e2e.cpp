@@ -1,10 +1,10 @@
+#include <set>
+#include <string>
+
 #include "bench/bench_common.h"
 #include "cluster/shard_cluster.h"
 #include "raft/types.h"
 #include "tests/testharness.h"
-
-#include <set>
-#include <string>
 
 // 分布式整机串测（对齐单机 test_engine_e2e）：
 // 跨分片写读 → 写中杀主切换 → 分区追赶 → 覆盖/删除校验 → 拓扑 →
@@ -13,8 +13,7 @@
 namespace {
 
 uint32_t LeaderReplicaIndex(minikv::cluster::ShardCluster* c,
-                            minikv::cluster::ShardId shard,
-                            uint32_t replicas) {
+                            minikv::cluster::ShardId shard, uint32_t replicas) {
   for (uint32_t r = 0; r < replicas; ++r) {
     minikv::raft::RaftNode* n = c->NodeOf(shard, r);
     if (n != nullptr && n->role() == minikv::raft::Role::kLeader) {
@@ -68,9 +67,8 @@ int main() {
       return minikv::test::Report("test_cluster_e2e");
     }
   }
-  minikv::test::Log("  shards=" + std::to_string(kShards) +
-                    " replicas=" + std::to_string(kReplicas) +
-                    " leaders elected");
+  minikv::test::Log("  shards=" + std::to_string(kShards) + " replicas=" +
+                    std::to_string(kReplicas) + " leaders elected");
 
   minikv::test::LogStep("E2E sequential Put across shards (hash routing)");
   std::set<minikv::cluster::ShardId> used_shards;
@@ -104,8 +102,7 @@ int main() {
       "E2E kill current shard0 Leader mid-workload, re-elect, continue writes");
   {
     const minikv::raft::NodeId old = cluster.LeaderOf(0)->id();
-    const uint32_t leader_rep =
-        LeaderReplicaIndex(&cluster, 0, kReplicas);
+    const uint32_t leader_rep = LeaderReplicaIndex(&cluster, 0, kReplicas);
     CHECK(leader_rep < kReplicas);
     CHECK_OK(cluster.IsolateReplica(0, leader_rep));
     CHECK(cluster.LeaderOf(0) == nullptr);
@@ -171,9 +168,8 @@ int main() {
   minikv::test::LogStep("E2E overwrite + delete subset, verify final view");
   const int kTotal = kN + 80;
   for (int i = 0; i < kTotal; i += 2) {
-    CHECK_OK_QUIET(cluster.Put(
-        minikv::bench::MakeKey(i),
-        minikv::bench::MakeValue(i + 200000, kValSize)));
+    CHECK_OK_QUIET(cluster.Put(minikv::bench::MakeKey(i),
+                               minikv::bench::MakeValue(i + 200000, kValSize)));
   }
   for (int i = 1; i < kTotal; i += 4) {
     CHECK_OK_QUIET(cluster.Delete(minikv::bench::MakeKey(i)));
@@ -189,8 +185,7 @@ int main() {
     } else if (i % 2 == 0) {
       ++n_ow;
       CHECK_OK_QUIET(s);
-      CHECK_EQ_QUIET(value,
-                     minikv::bench::MakeValue(i + 200000, kValSize));
+      CHECK_EQ_QUIET(value, minikv::bench::MakeValue(i + 200000, kValSize));
     } else {
       ++n_orig;
       CHECK_OK_QUIET(s);
@@ -280,7 +275,8 @@ int main() {
     delete db;
   }
   minikv::test::LogStep(
-      "cluster path includes Raft majority replication; throughput is relative");
+      "cluster path includes Raft majority replication; throughput is "
+      "relative");
 
   return minikv::test::Report("test_cluster_e2e");
 }

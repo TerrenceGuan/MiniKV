@@ -33,8 +33,9 @@ int Connect(uint16_t port) {
 template <typename Predicate>
 bool WaitUntil(Predicate predicate) {
   const auto until = Clock::now() + std::chrono::seconds(2);
-  while (!predicate() && Clock::now() < until)
+  while (!predicate() && Clock::now() < until) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
   return predicate();
 }
 
@@ -50,7 +51,9 @@ Status Echo(const std::string& request, std::string* response) {
   RpcHeader header;
   std::string body;
   Status s = DecodePayload(request, &header, &body);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   header.type = MsgType::kPong;
   return EncodePayload(header, body, response);
 }
@@ -95,7 +98,9 @@ int main() {
       RpcHeader header;
       std::string body;
       Status s = DecodePayload(request, &header, &body);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       header.type = MsgType::kPong;
       return EncodePayload(
           header, std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'), response);
@@ -126,7 +131,9 @@ int main() {
       RpcHeader header;
       std::string body;
       Status s = DecodePayload(request, &header, &body);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       header.type = MsgType::kPong;
       return EncodePayload(
           header, std::string(kRpcMaxPayload - kRpcHeaderSize, 'x'), response);
@@ -220,8 +227,9 @@ int main() {
                                           std::string* response,
                                           const RpcRequestContext& context) {
       entered = true;
-      while (!release.load())
+      while (!release.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      }
       cancellation_observed = context.Cancelled();
       CHECK_EQ(context.PayloadBytes(), request.size());
       RpcHeader header;

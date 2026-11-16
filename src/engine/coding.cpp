@@ -13,7 +13,7 @@ void PutVarint32(std::string* dst, uint32_t v) {
   dst->append(buf, static_cast<size_t>(ptr - buf));
 }
 
-void PutVarint64(std::string* dst, uint64_t v) { // v 编码为 key 的长度
+void PutVarint64(std::string* dst, uint64_t v) {  // v 编码为 key 的长度
   char buf[10];
   char* ptr = buf;
   while (v >= 0x80) {

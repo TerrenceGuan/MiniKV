@@ -19,7 +19,9 @@ bool IsWal(int fd) {
   std::snprintf(name, sizeof(name), "/proc/self/fd/%d", fd);
   char path[4096];
   const ssize_t n = ::readlink(name, path, sizeof(path) - 1);
-  if (n < 4) return false;
+  if (n < 4) {
+    return false;
+  }
   path[n] = '\0';
   return std::string(path).compare(static_cast<size_t>(n) - 4, 4, ".log") == 0;
 }
@@ -32,7 +34,9 @@ double Millis(std::chrono::steady_clock::time_point start,
 
 extern "C" int __real_fsync(int fd);
 extern "C" int __wrap_fsync(int fd) {
-  if (IsWal(fd)) ++wal_syncs;
+  if (IsWal(fd)) {
+    ++wal_syncs;
+  }
   return __real_fsync(fd);
 }
 

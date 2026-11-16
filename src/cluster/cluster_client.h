@@ -1,14 +1,14 @@
 #pragma once
 
-#include "cluster/shard_cluster.h"
-#include "cluster/topology.h"
-#include "minikv/status.h"
-
 #include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <thread>
+
+#include "cluster/shard_cluster.h"
+#include "cluster/topology.h"
+#include "minikv/status.h"
 
 namespace minikv {
 namespace cluster {
@@ -38,7 +38,9 @@ class ClusterClient {
   void TickForTest(uint64_t now_ms);
   void ElectLeadersForTest(uint64_t elect_at_ms);
 
-  ShardCluster* cluster_for_test() { return cluster_.get(); }
+  ShardCluster* cluster_for_test() {
+    return cluster_.get();
+  }
 
  private:
   void TickLoop();

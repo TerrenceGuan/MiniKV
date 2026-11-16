@@ -1,10 +1,10 @@
 #pragma once
 
-#include "minikv/status.h"
-#include "raft/types.h"
-
 #include <string>
 #include <vector>
+
+#include "minikv/status.h"
+#include "raft/types.h"
 
 namespace minikv {
 namespace raft {
@@ -12,9 +12,8 @@ namespace raft {
 class RaftStorageInterface {
  public:
   virtual ~RaftStorageInterface() = default;
-  virtual Status Load(Term* term, NodeId* voted_for,
-                      LogIndex* log_base_index, Term* log_base_term,
-                      std::vector<LogEntry>* entries,
+  virtual Status Load(Term* term, NodeId* voted_for, LogIndex* log_base_index,
+                      Term* log_base_term, std::vector<LogEntry>* entries,
                       LogIndex* commit_index, LogIndex* last_applied,
                       Snapshot* snapshot) = 0;
   virtual Status SaveHardState(Term term, NodeId voted_for,
@@ -30,7 +29,9 @@ class RaftStorage : public RaftStorageInterface {
  public:
   explicit RaftStorage(std::string dir);
 
-  const std::string& dir() const { return dir_; }
+  const std::string& dir() const {
+    return dir_;
+  }
 
   Status EnsureDir();
 
@@ -47,9 +48,15 @@ class RaftStorage : public RaftStorageInterface {
   Status SaveSnapshot(const Snapshot& snapshot) override;
 
  private:
-  std::string HardStatePath() const { return dir_ + "/hard_state"; }
-  std::string LogPath() const { return dir_ + "/raft.log"; }
-  std::string SnapshotPath() const { return dir_ + "/snapshot"; }
+  std::string HardStatePath() const {
+    return dir_ + "/hard_state";
+  }
+  std::string LogPath() const {
+    return dir_ + "/raft.log";
+  }
+  std::string SnapshotPath() const {
+    return dir_ + "/snapshot";
+  }
   std::string dir_;
 };
 

@@ -1,12 +1,12 @@
-#include "engine/db_impl.h"
-#include "minikv/db.h"
-#include "tests/testharness.h"
-
 #include <atomic>
 #include <chrono>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "engine/db_impl.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace {
 
@@ -72,7 +72,8 @@ int main() {
   std::atomic<size_t> max_sst_seen{0};
 
   minikv::test::LogStep(
-      "launch writers + readers concurrently (writers partitioned by key space)");
+      "launch writers + readers concurrently (writers partitioned by key "
+      "space)");
   minikv::test::Log("  writers=" + std::to_string(kWriters) +
                     " readers=" + std::to_string(kReaders) +
                     " keys_per_writer=" + std::to_string(kPerWriter));
@@ -87,9 +88,8 @@ int main() {
     while (!writers_done.load(std::memory_order_acquire)) {
       const size_t n = impl->SstCountForTest();
       size_t cur = max_sst_seen.load(std::memory_order_relaxed);
-      while (n > cur &&
-             !max_sst_seen.compare_exchange_weak(cur, n,
-                                                 std::memory_order_relaxed)) {
+      while (n > cur && !max_sst_seen.compare_exchange_weak(
+                            cur, n, std::memory_order_relaxed)) {
       }
       std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
@@ -150,14 +150,15 @@ int main() {
   CHECK_EQ(keys_written.load(), total_keys);
   minikv::test::Log("  concurrent phase: all puts ok, reader mismatches=0");
 
-  minikv::test::LogStep("wait background flush/compaction after concurrent writes");
+  minikv::test::LogStep(
+      "wait background flush/compaction after concurrent writes");
   impl->WaitForBackgroundForTest();
   const size_t sst_final = impl->SstCountForTest();
   const size_t sst_during = max_sst_seen.load();
-  minikv::test::Log("  sst_seen_during_writes=" + std::to_string(sst_during) +
-                    " sst_final=" + std::to_string(sst_final) +
-                    " compaction_count=" +
-                    std::to_string(impl->CompactionCountForTest()));
+  minikv::test::Log(
+      "  sst_seen_during_writes=" + std::to_string(sst_during) +
+      " sst_final=" + std::to_string(sst_final) +
+      " compaction_count=" + std::to_string(impl->CompactionCountForTest()));
   CHECK(sst_final >= 1);
   // 写过程中或结束后应已出现 SST（小 buffer 下通常写到一半就 Flush）。
   CHECK(sst_during >= 1 || sst_final >= 1);

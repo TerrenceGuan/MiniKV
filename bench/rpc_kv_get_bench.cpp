@@ -18,7 +18,9 @@ double CpuMs() {
          (usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1000.0;
 }
 double Quantile(const std::vector<double>& sorted, double q) {
-  if (sorted.empty()) return 0;
+  if (sorted.empty()) {
+    return 0;
+  }
   const size_t index = static_cast<size_t>(std::ceil(q * sorted.size())) - 1;
   return sorted[std::min(index, sorted.size() - 1)];
 }
@@ -32,7 +34,9 @@ int main(int argc, char** argv) {
   }
   const size_t value_bytes = std::strtoull(argv[4], nullptr, 10);
   const int ops = std::atoi(argv[5]);
-  if (ops <= 0 || value_bytes == 0) return 2;
+  if (ops <= 0 || value_bytes == 0) {
+    return 2;
+  }
   minikv::rpc::RpcClientOptions options;
   options.enable_v2 = std::string(argv[3]) == "v2";
   options.call_timeout = std::chrono::seconds(10);
@@ -61,7 +65,9 @@ int main(int argc, char** argv) {
     const auto begin = std::chrono::steady_clock::now();
     s = client.Get(argv[6], &received);
     const auto end = std::chrono::steady_clock::now();
-    if (!s.ok() || received != value) ++failures;
+    if (!s.ok() || received != value) {
+      ++failures;
+    }
     samples.push_back(
         std::chrono::duration<double, std::micro>(end - begin).count());
   }

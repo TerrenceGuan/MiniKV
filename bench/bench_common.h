@@ -1,9 +1,5 @@
 #pragma once
 
-#include "env.h"
-#include "minikv/db.h"
-#include "minikv/status.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -13,6 +9,10 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "env.h"
+#include "minikv/db.h"
+#include "minikv/status.h"
 
 namespace minikv {
 namespace bench {
@@ -75,10 +75,8 @@ struct RunStats {
 
 inline void PrintStats(const RunStats& s) {
   std::printf("  %-28s  ops=%-8llu  time_us=%-10llu  thrpt=%.1f ops/s\n",
-              s.name.c_str(),
-              static_cast<unsigned long long>(s.ops),
-              static_cast<unsigned long long>(s.micros),
-              s.ops_per_sec());
+              s.name.c_str(), static_cast<unsigned long long>(s.ops),
+              static_cast<unsigned long long>(s.micros), s.ops_per_sec());
 }
 
 // 基线 1：纯内存 map（无持久化）。

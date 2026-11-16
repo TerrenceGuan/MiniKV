@@ -1,10 +1,10 @@
+#include <vector>
+
 #include "env.h"
 #include "raft/memory_transport.h"
 #include "raft/node.h"
 #include "raft/storage.h"
 #include "tests/testharness.h"
-
-#include <vector>
 
 namespace {
 
@@ -12,7 +12,9 @@ minikv::raft::RaftConfig Config(minikv::raft::NodeId id) {
   minikv::raft::RaftConfig config;
   config.id = id;
   for (uint64_t peer = 1; peer <= 3; ++peer) {
-    if (peer != id) config.peers.push_back(peer);
+    if (peer != id) {
+      config.peers.push_back(peer);
+    }
   }
   config.election_timeout_min_ms = 100;
   config.election_timeout_max_ms = 100;

@@ -1,11 +1,11 @@
 #pragma once
 
-#include "engine/arena.h"
-#include "minikv/slice.h"
-
 #include <atomic>
 #include <cassert>
 #include <cstdlib>
+
+#include "engine/arena.h"
+#include "minikv/slice.h"
 
 namespace minikv {
 
@@ -29,7 +29,9 @@ class SkipList {
    public:
     explicit Iterator(const SkipList* list);
 
-    bool Valid() const { return node_ != nullptr; }
+    bool Valid() const {
+      return node_ != nullptr;
+    }
     const Key& key() const {
       assert(Valid());
       return node_->key;
@@ -87,8 +89,9 @@ struct SkipList<Key, Comparator>::Node {
 template <typename Key, class Comparator>
 typename SkipList<Key, Comparator>::Node* SkipList<Key, Comparator>::NewNode(
     const Key& key, int height) {
-  char* mem = arena_->AllocateAligned(
-      sizeof(Node) + sizeof(std::atomic<Node*>) * static_cast<size_t>(height - 1));
+  char* mem = arena_->AllocateAligned(sizeof(Node) +
+                                      sizeof(std::atomic<Node*>) *
+                                          static_cast<size_t>(height - 1));
   return new (mem) Node(key);
 }
 
@@ -108,7 +111,8 @@ template <typename Key, class Comparator>
 int SkipList<Key, Comparator>::RandomHeight() {
   static const unsigned int kBranching = 4;
   int height = 1;
-  while (height < kMaxHeight && (rnd_ = rnd_ * 214013u + 2531011u) % kBranching == 0) {
+  while (height < kMaxHeight &&
+         (rnd_ = rnd_ * 214013u + 2531011u) % kBranching == 0) {
     ++height;
   }
   assert(height > 0);

@@ -95,7 +95,9 @@ class LookupKey {
   LookupKey& operator=(const LookupKey&) = delete;
 
   // 用于 SkipList 查找的完整 memtable key。
-  const char* memtable_key() const { return start_; }
+  const char* memtable_key() const {
+    return start_;
+  }
 
   Slice user_key() const {
     return Slice(kstart_, static_cast<size_t>((end_ - kstart_) - 8));

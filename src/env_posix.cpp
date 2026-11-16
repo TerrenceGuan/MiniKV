@@ -50,7 +50,9 @@ class PosixSequentialFile : public SequentialFile {
 class PosixWritableFile : public WritableFile {
  public:
   explicit PosixWritableFile(int fd) : fd_(fd) {}
-  ~PosixWritableFile() override { Close().ok(); }
+  ~PosixWritableFile() override {
+    Close().ok();
+  }
 
   Status Append(const Slice& data) override {
     size_t left = data.size();
@@ -115,8 +117,12 @@ class PosixRandomAccessFile : public RandomAccessFile {
         r = ::pread(fd_, scratch + total, n - total,
                     static_cast<off_t>(offset + total));
       } while (r < 0 && errno == EINTR);
-      if (r < 0) return PosixError("pread", errno);
-      if (r == 0) break;
+      if (r < 0) {
+        return PosixError("pread", errno);
+      }
+      if (r == 0) {
+        break;
+      }
       total += static_cast<size_t>(r);
     }
     *result = Slice(scratch, total);
@@ -189,7 +195,9 @@ class PosixEnv : public Env {
       return Status::InvalidArgument("truncate size exceeds off_t range");
     }
     const int fd = ::open(fname.c_str(), O_WRONLY);
-    if (fd < 0) return PosixError("open for truncate " + fname, errno);
+    if (fd < 0) {
+      return PosixError("open for truncate " + fname, errno);
+    }
     Status s = Status::OK();
     if (::ftruncate(fd, static_cast<off_t>(size)) != 0) {
       s = PosixError("ftruncate " + fname, errno);

@@ -282,7 +282,9 @@ Status Table::Get(const Slice& user_key, SequenceNumber snapshot,
 
 Table::Iterator::Iterator(Table* table) : table_(table) {}
 
-bool Table::Iterator::Valid() const { return valid_; }
+bool Table::Iterator::Valid() const {
+  return valid_;
+}
 
 void Table::Iterator::SeekToFirst() {
   index_ = 0;
@@ -308,8 +310,12 @@ void Table::Iterator::Next() {
   valid_ = status_.ok();
 }
 
-Slice Table::Iterator::key() const { return key_; }
+Slice Table::Iterator::key() const {
+  return key_;
+}
 
-Slice Table::Iterator::value() const { return value_; }
+Slice Table::Iterator::value() const {
+  return value_;
+}
 
 }  // 命名空间 minikv

@@ -19,15 +19,18 @@ Status TcpRaftTransport::Call(NodeId to, rpc::MsgType request_type,
   auto it = endpoints_.find(to);
   if (it == endpoints_.end()) {
     Status s = Status::NotFound("Raft peer endpoint");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kConnect};
+    }
     return s;
   }
   rpc::RpcClient client(options_);
   Status s = client.Connect(it->second.host, it->second.port, deadline);
   if (!s.ok()) {
-    if (result) *result = client.LastResult();
+    if (result) {
+      *result = client.LastResult();
+    }
     return s;
   }
   rpc::RpcHeader header;
@@ -36,29 +39,36 @@ Status TcpRaftTransport::Call(NodeId to, rpc::MsgType request_type,
   std::string request_payload;
   s = rpc::EncodeLogicalPayload(header, body, &request_payload);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_payload;
   s = client.Call(request_payload, &response_payload, deadline);
-  if (result) *result = client.LastResult();
-  if (!s.ok()) return s;
+  if (result) {
+    *result = client.LastResult();
+  }
+  if (!s.ok()) {
+    return s;
+  }
   rpc::RpcHeader response_header;
   s = rpc::DecodePayload(response_payload, &response_header, response_body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   if (response_header.type != response_type ||
       response_header.request_id != header.request_id) {
     s = Status::Corruption("unexpected Raft RPC response");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   return Status::OK();
@@ -78,27 +88,32 @@ Status TcpRaftTransport::SendRequestVoteDetailed(
   std::string body;
   Status s = rpc::EncodeRaftRequestVoteReq(req, &body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_body;
   s = Call(to, rpc::MsgType::kRaftRequestVoteReq,
            rpc::MsgType::kRaftRequestVoteResp, body, &response_body, deadline,
            result);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   s = rpc::DecodeRaftRequestVoteResp(response_body, resp);
   if (options_.cancelled && options_.cancelled->load()) {
     s = Status::IOError("rpc cancelled");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kCancelled};
+    }
   } else if (std::chrono::steady_clock::now() >= deadline) {
     s = Status::IOError("rpc deadline exceeded");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kDeadline};
+    }
   } else if (!s.ok() && result) {
     *result = {s, rpc::RpcCallOutcome::kUnknown,
                rpc::RpcFailureReason::kProtocol};
@@ -120,27 +135,32 @@ Status TcpRaftTransport::SendAppendEntriesDetailed(
   std::string body;
   Status s = rpc::EncodeRaftAppendEntriesReq(req, &body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_body;
   s = Call(to, rpc::MsgType::kRaftAppendEntriesReq,
            rpc::MsgType::kRaftAppendEntriesResp, body, &response_body, deadline,
            result);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   s = rpc::DecodeRaftAppendEntriesResp(response_body, resp);
   if (options_.cancelled && options_.cancelled->load()) {
     s = Status::IOError("rpc cancelled");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kCancelled};
+    }
   } else if (std::chrono::steady_clock::now() >= deadline) {
     s = Status::IOError("rpc deadline exceeded");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kDeadline};
+    }
   } else if (!s.ok() && result) {
     *result = {s, rpc::RpcCallOutcome::kUnknown,
                rpc::RpcFailureReason::kProtocol};
@@ -162,27 +182,32 @@ Status TcpRaftTransport::SendInstallSnapshotDetailed(
   std::string body;
   Status s = rpc::EncodeRaftInstallSnapshotReq(req, &body);
   if (!s.ok()) {
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kNotSent,
                  rpc::RpcFailureReason::kProtocol};
+    }
     return s;
   }
   std::string response_body;
   s = Call(to, rpc::MsgType::kRaftInstallSnapshotReq,
            rpc::MsgType::kRaftInstallSnapshotResp, body, &response_body,
            deadline, result);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   s = rpc::DecodeRaftInstallSnapshotResp(response_body, resp);
   if (options_.cancelled && options_.cancelled->load()) {
     s = Status::IOError("rpc cancelled");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kCancelled};
+    }
   } else if (std::chrono::steady_clock::now() >= deadline) {
     s = Status::IOError("rpc deadline exceeded");
-    if (result)
+    if (result) {
       *result = {s, rpc::RpcCallOutcome::kUnknown,
                  rpc::RpcFailureReason::kDeadline};
+    }
   } else if (!s.ok() && result) {
     *result = {s, rpc::RpcCallOutcome::kUnknown,
                rpc::RpcFailureReason::kProtocol};

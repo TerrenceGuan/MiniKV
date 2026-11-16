@@ -22,7 +22,9 @@ int main() {
     std::string ignored, body;
     Status s =
         DecodePayload(request.substr(0, kRpcHeaderSize), &header, &ignored);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     header.type = MsgType::kPong;
     if (header.request_id == 64) {
       CHECK_EQ(request.size(), kRpcMaxLogicalPayload);
@@ -35,7 +37,9 @@ int main() {
     }
     CHECK_EQ(header.request_id, uint64_t(65));
     s = EncodePong(Pong{std::string(kRpcMaxLogicalBody - 4, 'z')}, &body);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     CHECK_EQ(body.size(), kRpcMaxLogicalBody);
     return EncodeLogicalPayload(header, body, response);
   }));

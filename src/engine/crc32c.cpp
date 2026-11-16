@@ -40,7 +40,9 @@ uint32_t Extend(uint32_t crc, const char* data, size_t n) {
   return c ^ 0xffffffffu;
 }
 
-uint32_t Value(const char* data, size_t n) { return Extend(0, data, n); }
+uint32_t Value(const char* data, size_t n) {
+  return Extend(0, data, n);
+}
 
 }  // 命名空间 crc32c
 }  // 命名空间 minikv

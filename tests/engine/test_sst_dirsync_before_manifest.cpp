@@ -29,12 +29,16 @@ minikv::Options Options(bool compaction) {
 
 bool IsTestDirectory(int fd) {
   struct stat st{};
-  if (::fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) return false;
+  if (::fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+    return false;
+  }
   char link_name[64];
   std::snprintf(link_name, sizeof(link_name), "/proc/self/fd/%d", fd);
   char target[4096];
   const ssize_t n = ::readlink(link_name, target, sizeof(target) - 1);
-  if (n < 0) return false;
+  if (n < 0) {
+    return false;
+  }
   target[n] = '\0';
   return std::string(target).find("sst_dirsync_before_manifest_") !=
          std::string::npos;
@@ -42,8 +46,11 @@ bool IsTestDirectory(int fd) {
 
 size_t CountSstFiles(const std::string& dir) {
   size_t count = 0;
-  for (const auto& entry : fs::directory_iterator(dir))
-    if (entry.path().extension() == ".sst") ++count;
+  for (const auto& entry : fs::directory_iterator(dir)) {
+    if (entry.path().extension() == ".sst") {
+      ++count;
+    }
+  }
   return count;
 }
 
@@ -67,12 +74,15 @@ void Run(bool compaction) {
 
   minikv::DB* db = nullptr;
   CHECK_OK(minikv::DB::Open(options, dir, &db));
-  if (!db) return;
+  if (!db) {
+    return;
+  }
   static_cast<minikv::DBImpl*>(db)->SetBackgroundHookForTest(
       [compaction](const char* reached) {
         if (std::string(reached) ==
-            (compaction ? "compaction_sst_synced" : "flush_sst_synced"))
+            (compaction ? "compaction_sst_synced" : "flush_sst_synced")) {
           fail_next_dir_sync = true;
+        }
       });
 
   int acknowledged = 0;
@@ -106,8 +116,9 @@ void Run(bool compaction) {
   if (compaction) {
     CHECK_EQ(manifest.sst_numbers.size(), size_t(2));
     CHECK_EQ(CountSstFiles(dir), manifest.sst_numbers.size());
-    for (uint64_t number : manifest.sst_numbers)
+    for (uint64_t number : manifest.sst_numbers) {
       CHECK(fs::exists(minikv::TableFileName(dir, number)));
+    }
   } else {
     CHECK_EQ(manifest.sst_numbers.size(), size_t(0));
     CHECK_EQ(CountSstFiles(dir), size_t(0));

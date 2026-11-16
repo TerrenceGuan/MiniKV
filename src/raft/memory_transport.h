@@ -1,11 +1,11 @@
 #pragma once
 
+#include <map>
+#include <mutex>
+
 #include "minikv/status.h"
 #include "raft/node.h"
 #include "raft/transport.h"
-
-#include <map>
-#include <mutex>
 
 namespace minikv {
 namespace raft {
@@ -44,11 +44,12 @@ class MemoryTransport : public RaftTransport {
     return Status::OK();
   }
 
-  Status SendInstallSnapshot(NodeId to,
-                             const rpc::RaftInstallSnapshotReq& req,
+  Status SendInstallSnapshot(NodeId to, const rpc::RaftInstallSnapshotReq& req,
                              rpc::RaftInstallSnapshotResp* resp) override {
     RaftNode* node = Find(to);
-    if (node == nullptr) return Status::NotFound("peer missing");
+    if (node == nullptr) {
+      return Status::NotFound("peer missing");
+    }
     *resp = node->OnInstallSnapshot(req);
     return Status::OK();
   }

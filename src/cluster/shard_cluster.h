@@ -1,5 +1,9 @@
 #pragma once
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "cluster/shard_router.h"
 #include "cluster/topology.h"
 #include "minikv/db.h"
@@ -8,10 +12,6 @@
 #include "raft/node.h"
 #include "raft/state_machine.h"
 #include "raft/storage.h"
-
-#include <memory>
-#include <string>
-#include <vector>
 
 namespace minikv {
 namespace cluster {
@@ -32,7 +32,9 @@ class ShardCluster {
   Status Open();
   void Close();
 
-  uint32_t num_shards() const { return opt_.num_shards; }
+  uint32_t num_shards() const {
+    return opt_.num_shards;
+  }
   ShardId ShardOfKey(const std::string& key) const;
 
   // 写必须打到该分片当前 Leader；读默认走 Leader 本地 DB（Leader 读模型）。

@@ -1,14 +1,14 @@
 #include "raft/storage.h"
 
-#include "engine/coding.h"
-#include "engine/crc32c.h"
-#include "env.h"
-#include "minikv/slice.h"
-
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <memory>
+
+#include "engine/coding.h"
+#include "engine/crc32c.h"
+#include "env.h"
+#include "minikv/slice.h"
 
 namespace minikv {
 namespace raft {
@@ -26,10 +26,12 @@ void AppendChecksum(std::string* data) {
 }
 
 bool HasValidChecksum(const std::string& data) {
-  if (data.size() < 4) return false;
+  if (data.size() < 4) {
+    return false;
+  }
   const uint32_t expected = DecodeFixed32(data.data() + data.size() - 4);
-  const uint32_t actual = crc32c::Mask(
-      crc32c::Value(data.data(), data.size() - 4));
+  const uint32_t actual =
+      crc32c::Mask(crc32c::Value(data.data(), data.size() - 4));
   return expected == actual;
 }
 
@@ -75,9 +77,12 @@ Status WriteAtomic(Env* env, const std::string& path, const std::string& data) {
     return s;
   }
   s = env->RenameFile(tmp, path);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   const size_t slash = path.find_last_of('/');
-  const std::string dir = slash == std::string::npos ? "." : path.substr(0, slash);
+  const std::string dir =
+      slash == std::string::npos ? "." : path.substr(0, slash);
   return env->SyncDir(dir);
 }
 
@@ -99,7 +104,8 @@ Status RaftStorage::Load(Term* term, NodeId* voted_for,
                          LogIndex* last_applied, Snapshot* snapshot) {
   if (term == nullptr || voted_for == nullptr || log_base_index == nullptr ||
       log_base_term == nullptr || entries == nullptr ||
-      commit_index == nullptr || last_applied == nullptr || snapshot == nullptr) {
+      commit_index == nullptr || last_applied == nullptr ||
+      snapshot == nullptr) {
     return Status::InvalidArgument("null out");
   }
   *term = 0;
@@ -128,11 +134,13 @@ Status RaftStorage::Load(Term* term, NodeId* voted_for,
     }
     const uint32_t magic = DecodeFixed32(raw.data());
     if (magic == kHardMagic) {
-      if (raw.size() != 4 + 8 + 8 + 8 + 8 + 4 || !HasValidChecksum(raw))
+      if (raw.size() != 4 + 8 + 8 + 8 + 8 + 4 || !HasValidChecksum(raw)) {
         return Status::Corruption("hard_state checksum");
+      }
     } else if (magic == kHardMagicV1) {
-      if (raw.size() != 4 + 8 + 8 + 8 + 8)
+      if (raw.size() != 4 + 8 + 8 + 8 + 8) {
         return Status::Corruption("bad HST1 size");
+      }
     } else {
       return Status::Corruption("bad hard_state magic");
     }
@@ -145,10 +153,11 @@ Status RaftStorage::Load(Term* term, NodeId* voted_for,
   if (env->FileExists(SnapshotPath())) {
     std::string raw;
     s = ReadAll(env, SnapshotPath(), &raw);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     if (raw.size() < 4 + 8 + 8 + 4 + 4 ||
-        DecodeFixed32(raw.data()) != kSnapshotMagic ||
-        !HasValidChecksum(raw)) {
+        DecodeFixed32(raw.data()) != kSnapshotMagic || !HasValidChecksum(raw)) {
       return Status::Corruption("bad Raft snapshot");
     }
     snapshot->last_included_index = DecodeFixed64(raw.data() + 4);
@@ -175,14 +184,17 @@ Status RaftStorage::Load(Term* term, NodeId* voted_for,
     if (magic == kLogMagic) {
       checksum_bytes = 4;
       header_bytes = 24;
-      if (raw.size() < header_bytes + checksum_bytes || !HasValidChecksum(raw))
+      if (raw.size() < header_bytes + checksum_bytes ||
+          !HasValidChecksum(raw)) {
         return Status::Corruption("raft.log checksum");
+      }
       *log_base_index = DecodeFixed64(raw.data() + 8);
       *log_base_term = DecodeFixed64(raw.data() + 16);
     } else if (magic == kLogMagicV2) {
       checksum_bytes = 4;
-      if (raw.size() < 12 || !HasValidChecksum(raw))
+      if (raw.size() < 12 || !HasValidChecksum(raw)) {
         return Status::Corruption("raft.log checksum");
+      }
     } else if (magic != kLogMagicV1) {
       return Status::Corruption("bad raft.log magic");
     }
@@ -207,7 +219,9 @@ Status RaftStorage::Load(Term* term, NodeId* voted_for,
       e.command.assign(cmd.data(), cmd.size());
       entries->push_back(std::move(e));
     }
-    if (!in.empty()) return Status::Corruption("trailing bytes in raft.log");
+    if (!in.empty()) {
+      return Status::Corruption("trailing bytes in raft.log");
+    }
   }
 
   // 快照先于压缩后的日志安装；若两次原子替换之间崩溃，此时裁剪尚未压缩的日志。
@@ -283,7 +297,9 @@ Status RaftStorage::SaveLog(LogIndex log_base_index, Term log_base_term,
 
 Status RaftStorage::SaveSnapshot(const Snapshot& snapshot) {
   Status s = EnsureDir();
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   if (snapshot.data.size() > static_cast<size_t>(UINT32_MAX)) {
     return Status::InvalidArgument("snapshot too large");
   }

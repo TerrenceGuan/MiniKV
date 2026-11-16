@@ -1,10 +1,10 @@
 #include "cluster/shard_cluster.h"
 
-#include "env.h"
-#include "minikv/options.h"
-
 #include <algorithm>
 #include <cstdio>
+
+#include "env.h"
+#include "minikv/options.h"
 
 namespace minikv {
 namespace cluster {
@@ -40,7 +40,9 @@ void CleanupDbFiles(const std::string& dbname) {
 
 ShardCluster::ShardCluster(ShardClusterOptions opt) : opt_(std::move(opt)) {}
 
-ShardCluster::~ShardCluster() { Close(); }
+ShardCluster::~ShardCluster() {
+  Close();
+}
 
 ShardId ShardCluster::ShardOfKey(const std::string& key) const {
   return ShardOf(key, opt_.num_shards);
@@ -147,7 +149,9 @@ Status ShardCluster::OpenShard(ShardId sid) {
       }
     }
     s = rep.node->SetStateMachine(rep.sm.get());
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
   }
 
   for (auto& rep : g->replicas) {
@@ -192,16 +196,14 @@ raft::RaftNode* ShardCluster::LeaderOf(ShardId shard) {
 }
 
 raft::RaftNode* ShardCluster::NodeOf(ShardId shard, uint32_t replica) {
-  if (shard >= groups_.size() ||
-      replica >= groups_[shard]->replicas.size()) {
+  if (shard >= groups_.size() || replica >= groups_[shard]->replicas.size()) {
     return nullptr;
   }
   return groups_[shard]->replicas[replica].node.get();
 }
 
 DB* ShardCluster::DbOf(ShardId shard, uint32_t replica) {
-  if (shard >= groups_.size() ||
-      replica >= groups_[shard]->replicas.size()) {
+  if (shard >= groups_.size() || replica >= groups_[shard]->replicas.size()) {
     return nullptr;
   }
   return groups_[shard]->replicas[replica].db.get();
@@ -247,7 +249,9 @@ Status ShardCluster::Put(const std::string& key, const std::string& value) {
     return Status::IOError("no leader for shard");
   }
   Status confirmed = leader->ConfirmLeadership();
-  if (!confirmed.ok()) return confirmed;
+  if (!confirmed.ok()) {
+    return confirmed;
+  }
   return leader->Propose(raft::KvCommand::EncodePut(key, value), nullptr);
 }
 
@@ -261,7 +265,9 @@ Status ShardCluster::Delete(const std::string& key) {
     return Status::IOError("no leader for shard");
   }
   Status confirmed = leader->ConfirmLeadership();
-  if (!confirmed.ok()) return confirmed;
+  if (!confirmed.ok()) {
+    return confirmed;
+  }
   return leader->Propose(raft::KvCommand::EncodeDelete(key), nullptr);
 }
 
@@ -276,7 +282,9 @@ Status ShardCluster::Get(const std::string& key, std::string* value) {
     return Status::IOError("no leader for shard");
   }
   Status confirmed = leader->ConfirmLeadership();
-  if (!confirmed.ok()) return confirmed;
+  if (!confirmed.ok()) {
+    return confirmed;
+  }
   // 经多数派确认的 Leader 可以读取本地已提交状态。
   for (auto& rep : g->replicas) {
     if (rep.node.get() == leader) {

@@ -1,14 +1,14 @@
+#include <string>
+#include <vector>
+
 #include "raft/memory_transport.h"
 #include "raft/node.h"
 #include "tests/testharness.h"
 
-#include <string>
-#include <vector>
-
 namespace {
 
-minikv::raft::RaftConfig MakeConfig(minikv::raft::NodeId id,
-                                    const std::vector<minikv::raft::NodeId>& peers) {
+minikv::raft::RaftConfig MakeConfig(
+    minikv::raft::NodeId id, const std::vector<minikv::raft::NodeId>& peers) {
   minikv::raft::RaftConfig c;
   c.id = id;
   c.peers = peers;
@@ -50,8 +50,9 @@ int main() {
     net.Register(&n3);
 
     std::vector<std::string> applied;
-    n1.SetApplyCallback([&](minikv::raft::LogIndex, minikv::raft::Term,
-                            const std::string& cmd) { applied.push_back(cmd); });
+    n1.SetApplyCallback(
+        [&](minikv::raft::LogIndex, minikv::raft::Term,
+            const std::string& cmd) { applied.push_back(cmd); });
 
     ElectLeader1(&n1, &n2, &n3);
 
@@ -101,9 +102,12 @@ int main() {
     minikv::raft::RaftNode n1(MakeConfig(1, {2, 3}), &net);
     minikv::raft::RaftNode n2(MakeConfig(2, {1, 3}), &net);
     minikv::raft::RaftNode n3(MakeConfig(3, {1, 2}), &net);
-    net.Register(&n1); net.Register(&n2); net.Register(&n3);
+    net.Register(&n1);
+    net.Register(&n2);
+    net.Register(&n3);
     ElectLeader1(&n1, &n2, &n3);
-    net.Unregister(2); net.Unregister(3);
+    net.Unregister(2);
+    net.Unregister(3);
     CHECK(!n1.Propose("minority-write", nullptr).ok());
     CHECK_EQ(n1.commit_index(), static_cast<uint64_t>(0));
     CHECK(!n1.ConfirmLeadership().ok());
@@ -125,7 +129,7 @@ int main() {
     n1.Tick(140);
     n2.Tick(140);
 
-    n2.AppendLocalForTest(/* 任期 term= */9, "ghost");
+    n2.AppendLocalForTest(/* 任期 term= */ 9, "ghost");
     CHECK_EQ(n2.LastLogIndex(), static_cast<uint64_t>(1));
 
     minikv::raft::LogIndex idx = 0;
@@ -143,7 +147,8 @@ int main() {
   }
 
   minikv::test::LogStep(
-      "complex: Figure-8 — old-term entry not committed until current-term entry "
+      "complex: Figure-8 — old-term entry not committed until current-term "
+      "entry "
       "reaches majority");
   {
     minikv::raft::MemoryTransport net;
@@ -154,9 +159,9 @@ int main() {
     CHECK(solo.role() == minikv::raft::Role::kLeader);
     CHECK_EQ(solo.current_term(), static_cast<uint64_t>(1));
 
-    solo.AppendLocalForTest(/* 任期 term= */1, "old");
+    solo.AppendLocalForTest(/* 任期 term= */ 1, "old");
     // Leader 不会因 deadline 自动再选；先卸任再超时选主抬任期。
-    solo.StepDownForTest(/* 任期 term= */1);
+    solo.StepDownForTest(/* 任期 term= */ 1);
     solo.SetElectionDeadlineForTest(100);
     solo.Tick(100);
     CHECK(solo.role() == minikv::raft::Role::kLeader);
@@ -170,11 +175,13 @@ int main() {
     CHECK_OK(solo.Propose("new-term-2", &idx));
     CHECK_EQ(idx, static_cast<uint64_t>(2));
     CHECK_EQ(solo.commit_index(), static_cast<uint64_t>(2));
-    minikv::test::Log("  Figure-8 held: old entry waited for current-term commit");
+    minikv::test::Log(
+        "  Figure-8 held: old entry waited for current-term commit");
   }
 
   minikv::test::LogStep(
-      "complex: vote prefers up-to-date log (stale candidate denied by richer node)");
+      "complex: vote prefers up-to-date log (stale candidate denied by richer "
+      "node)");
   {
     minikv::raft::MemoryTransport net;
     minikv::raft::RaftNode rich(MakeConfig(1, {2}), &net);
@@ -196,8 +203,8 @@ int main() {
 
     req.last_log_index = 2;
     req.last_log_term = 3;
-    // 已在 term=4 投过票给别人？ voted_for 可能已是 0（BecomeFollower 清掉了）。
-    // 上一次拒票时若 term 升到 4 且未投票，voted_for=0。
+    // 已在 term=4 投过票给别人？ voted_for 可能已是 0（BecomeFollower
+    // 清掉了）。 上一次拒票时若 term 升到 4 且未投票，voted_for=0。
     resp = rich.OnRequestVote(req);
     CHECK_EQ(static_cast<int>(resp.vote_granted), 1);
     minikv::test::Log("  stale log denied; equal/newer log granted");

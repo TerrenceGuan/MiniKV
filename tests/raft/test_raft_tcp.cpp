@@ -1,11 +1,11 @@
+#include <map>
+#include <memory>
+
 #include "raft/node.h"
 #include "raft/rpc_bridge.h"
 #include "raft/tcp_transport.h"
 #include "rpc/server.h"
 #include "tests/testharness.h"
-
-#include <map>
-#include <memory>
 
 namespace {
 
@@ -13,7 +13,9 @@ class StringStateMachine : public minikv::raft::StateMachine {
  public:
   minikv::Status Apply(minikv::raft::LogIndex, minikv::raft::Term,
                        const std::string& command) override {
-    if (!command.empty()) value += command;
+    if (!command.empty()) {
+      value += command;
+    }
     return minikv::Status::OK();
   }
   minikv::Status CreateSnapshot(std::string* data) override {
@@ -41,8 +43,8 @@ int main() {
   }
   std::map<minikv::raft::NodeId, minikv::raft::Endpoint> endpoints;
   for (int i = 0; i < 3; ++i) {
-    endpoints[static_cast<uint64_t>(i + 1)] =
-        {"127.0.0.1", servers[i].BoundPort()};
+    endpoints[static_cast<uint64_t>(i + 1)] = {"127.0.0.1",
+                                               servers[i].BoundPort()};
   }
   std::unique_ptr<minikv::raft::TcpRaftTransport> transports[3];
   std::unique_ptr<minikv::raft::RaftNode> owned[3];
@@ -51,9 +53,13 @@ int main() {
     transports[i] = std::make_unique<minikv::raft::TcpRaftTransport>(endpoints);
     minikv::raft::RaftConfig config;
     config.id = static_cast<uint64_t>(i + 1);
-    for (int j = 0; j < 3; ++j) if (j != i) config.peers.push_back(j + 1);
-    owned[i] = std::make_unique<minikv::raft::RaftNode>(config,
-                                                        transports[i].get());
+    for (int j = 0; j < 3; ++j) {
+      if (j != i) {
+        config.peers.push_back(j + 1);
+      }
+    }
+    owned[i] =
+        std::make_unique<minikv::raft::RaftNode>(config, transports[i].get());
     nodes[i] = owned[i].get();
     CHECK_OK(nodes[i]->SetStateMachine(&state_machines[i]));
   }
@@ -77,8 +83,9 @@ int main() {
   nodes[0]->Tick(300);
   CHECK_EQ(nodes[2]->log_base_index(), static_cast<uint64_t>(3));
   CHECK_EQ(nodes[2]->LastLogIndex(), static_cast<uint64_t>(4));
-  CHECK_EQ(state_machines[2].value,
-           std::string("tcp-commandabc"));
-  for (auto& server : servers) server.Stop();
+  CHECK_EQ(state_machines[2].value, std::string("tcp-commandabc"));
+  for (auto& server : servers) {
+    server.Stop();
+  }
   return minikv::test::Report("test_raft_tcp");
 }

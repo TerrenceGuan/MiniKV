@@ -76,8 +76,9 @@ bool ValidVersionType(uint16_t version, MsgType type) {
 
 Status EncodePayload(const RpcHeader& header, const std::string& body,
                      std::string* payload) {
-  if (body.size() > kRpcMaxPayload - kRpcHeaderSize)
+  if (body.size() > kRpcMaxPayload - kRpcHeaderSize) {
     return Status::InvalidArgument("payload too large");
+  }
   return EncodeLogicalPayload(header, body, payload);
 }
 
@@ -135,20 +136,23 @@ Status DecodePayload(const std::string& payload, RpcHeader* header,
 Status EncodeFragment(const std::string& logical_payload, uint8_t direction,
                       uint32_t index, std::string* payload) {
   if (payload == nullptr || logical_payload.size() < kRpcHeaderSize ||
-      logical_payload.size() > kRpcMaxLogicalPayload || direction > 1)
+      logical_payload.size() > kRpcMaxLogicalPayload || direction > 1) {
     return Status::InvalidArgument("invalid fragment source");
+  }
   RpcHeader inner;
   std::string ignored;
   Status s = DecodePayload(logical_payload.substr(0, kRpcHeaderSize), &inner,
                            &ignored);
   if (!s.ok() || inner.type == MsgType::kFragment ||
-      inner.type == MsgType::kHello || inner.type == MsgType::kHelloAck)
+      inner.type == MsgType::kHello || inner.type == MsgType::kHelloAck) {
     return Status::InvalidArgument("invalid fragment message");
+  }
   const uint32_t total = static_cast<uint32_t>(logical_payload.size());
   const uint32_t count = static_cast<uint32_t>(
       (logical_payload.size() + kRpcFragmentData - 1) / kRpcFragmentData);
-  if (index >= count)
+  if (index >= count) {
     return Status::InvalidArgument("fragment index out of range");
+  }
   const size_t offset = static_cast<size_t>(index) * kRpcFragmentData;
   const size_t length =
       std::min(kRpcFragmentData, logical_payload.size() - offset);
@@ -167,13 +171,18 @@ Status EncodeFragment(const std::string& logical_payload, uint8_t direction,
 }
 
 Status DecodeFragment(const std::string& payload, Fragment* fragment) {
-  if (fragment == nullptr) return Status::InvalidArgument("null fragment");
+  if (fragment == nullptr) {
+    return Status::InvalidArgument("null fragment");
+  }
   RpcHeader outer;
   std::string body;
   Status s = DecodePayload(payload, &outer, &body);
-  if (!s.ok()) return s;
-  if (outer.type != MsgType::kFragment || body.size() < 17)
+  if (!s.ok()) {
+    return s;
+  }
+  if (outer.type != MsgType::kFragment || body.size() < 17) {
     return Status::Corruption("invalid fragment header");
+  }
   fragment->request_id = outer.request_id;
   fragment->direction = static_cast<uint8_t>(body[0]);
   fragment->index = DecodeFixed32(body.data() + 1);
@@ -185,14 +194,16 @@ Status DecodeFragment(const std::string& payload, Fragment* fragment) {
       fragment->count !=
           (static_cast<size_t>(fragment->total) + kRpcFragmentData - 1) /
               kRpcFragmentData ||
-      fragment->index >= fragment->count)
+      fragment->index >= fragment->count) {
     return Status::Corruption("invalid fragment metadata");
+  }
   const size_t offset = static_cast<size_t>(fragment->index) * kRpcFragmentData;
   const size_t expected =
       std::min(kRpcFragmentData, static_cast<size_t>(fragment->total) - offset);
   if (body.size() - 17 != expected ||
-      crc != crc32c::Value(body.data() + 17, expected))
+      crc != crc32c::Value(body.data() + 17, expected)) {
     return Status::Corruption("invalid fragment data or CRC");
+  }
   fragment->data.assign(body.data() + 17, expected);
   return Status::OK();
 }
@@ -455,14 +466,18 @@ Status EncodeRaftInstallSnapshotReq(const RaftInstallSnapshotReq& m,
 
 Status DecodeRaftInstallSnapshotReq(const std::string& body,
                                     RaftInstallSnapshotReq* m) {
-  if (body.size() < 36) return Status::Corruption("short InstallSnapshotReq");
+  if (body.size() < 36) {
+    return Status::Corruption("short InstallSnapshotReq");
+  }
   m->term = DecodeFixed64(body.data());
   m->leader_id = DecodeFixed64(body.data() + 8);
   m->last_included_index = DecodeFixed64(body.data() + 16);
   m->last_included_term = DecodeFixed64(body.data() + 24);
   Slice in(body.data() + 32, body.size() - 32);
   Status s = DecodeString(&in, &m->data);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   return in.empty() ? Status::OK()
                     : Status::Corruption("trailing InstallSnapshotReq bytes");
 }
@@ -477,7 +492,9 @@ Status EncodeRaftInstallSnapshotResp(const RaftInstallSnapshotResp& m,
 
 Status DecodeRaftInstallSnapshotResp(const std::string& body,
                                      RaftInstallSnapshotResp* m) {
-  if (body.size() != 9) return Status::Corruption("bad InstallSnapshotResp");
+  if (body.size() != 9) {
+    return Status::Corruption("bad InstallSnapshotResp");
+  }
   m->term = DecodeFixed64(body.data());
   m->success = static_cast<uint8_t>(body[8]);
   return Status::OK();

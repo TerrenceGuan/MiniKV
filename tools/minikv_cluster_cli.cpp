@@ -1,28 +1,27 @@
-#include "cluster/cluster_client.h"
-#include "raft/types.h"
-
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <string>
 #include <thread>
-#include <chrono>
+
+#include "cluster/cluster_client.h"
+#include "raft/types.h"
 
 namespace {
 
 void PrintUsage(const char* argv0) {
-  std::cerr
-      << "用法（相对路径；进程内嵌入多分片 Raft）:\n"
-      << "  " << argv0
-      << " <cluster_root> [--shards N] [--replicas R] put <key> <value>\n"
-      << "  " << argv0
-      << " <cluster_root> [--shards N] [--replicas R] get <key>\n"
-      << "  " << argv0
-      << " <cluster_root> [--shards N] [--replicas R] delete <key>\n"
-      << "  " << argv0
-      << " <cluster_root> [--shards N] [--replicas R] topology\n"
-      << "  " << argv0
-      << " <cluster_root> [--shards N] [--replicas R] which <key>\n"
-      << "选项: --shards N  --replicas R  --no-persist\n";
+  std::cerr << "用法（相对路径；进程内嵌入多分片 Raft）:\n"
+            << "  " << argv0
+            << " <cluster_root> [--shards N] [--replicas R] put <key> <value>\n"
+            << "  " << argv0
+            << " <cluster_root> [--shards N] [--replicas R] get <key>\n"
+            << "  " << argv0
+            << " <cluster_root> [--shards N] [--replicas R] delete <key>\n"
+            << "  " << argv0
+            << " <cluster_root> [--shards N] [--replicas R] topology\n"
+            << "  " << argv0
+            << " <cluster_root> [--shards N] [--replicas R] which <key>\n"
+            << "选项: --shards N  --replicas R  --no-persist\n";
 }
 
 void PrintTopology(const minikv::cluster::ClusterTopology& topo) {
@@ -30,8 +29,8 @@ void PrintTopology(const minikv::cluster::ClusterTopology& topo) {
     std::cout << "shard " << shard.shard_id << " leader=" << shard.leader_id
               << "\n";
     for (const auto& r : shard.replicas) {
-      std::cout << "  replica " << r.id << " "
-                << minikv::raft::RoleName(r.role) << "\n";
+      std::cout << "  replica " << r.id << " " << minikv::raft::RoleName(r.role)
+                << "\n";
     }
   }
 }
@@ -133,8 +132,8 @@ int main(int argc, char** argv) {
       PrintUsage(argv[0]);
       code = 1;
     } else {
-      std::cout << "key=" << argv[i]
-                << " shard=" << client.ShardOfKey(argv[i]) << "\n";
+      std::cout << "key=" << argv[i] << " shard=" << client.ShardOfKey(argv[i])
+                << "\n";
     }
   } else {
     PrintUsage(argv[0]);

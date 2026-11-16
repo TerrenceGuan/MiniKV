@@ -21,16 +21,18 @@ using namespace minikv::rpc;
 template <typename P>
 bool WaitUntil(P predicate) {
   const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-  while (!predicate() && std::chrono::steady_clock::now() < until)
+  while (!predicate() && std::chrono::steady_clock::now() < until) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
   return predicate();
 }
 
 std::string Payload(MsgType type, const std::string& body, uint64_t id = 7) {
   RpcHeader h;
   if (type == MsgType::kHello || type == MsgType::kHelloAck ||
-      type == MsgType::kFragment)
+      type == MsgType::kFragment) {
     h.version = kRpcVersion2;
+  }
   h.type = type;
   h.request_id = id;
   std::string result;
@@ -90,7 +92,9 @@ void SendPart(int fd, const std::string& logical, uint32_t index) {
 
 bool WaitClosed(int fd) {
   pollfd ready{fd, static_cast<short>(POLLIN | POLLHUP), 0};
-  if (::poll(&ready, 1, 2000) <= 0) return false;
+  if (::poll(&ready, 1, 2000) <= 0) {
+    return false;
+  }
   char byte = 0;
   return ::recv(fd, &byte, 1, 0) <= 0;
 }
@@ -109,7 +113,9 @@ int main() {
       RpcHeader h;
       std::string body, out;
       Status s = DecodePayload(request, &h, &body);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       if (h.type == MsgType::kPing) {
         ++ping_calls;
         h.type = MsgType::kPong;
@@ -118,7 +124,9 @@ int main() {
       if (h.type == MsgType::kKvPutReq) {
         KvPutReq put;
         s = DecodeKvPutReq(body, &put);
-        if (!s.ok()) return s;
+        if (!s.ok()) {
+          return s;
+        }
         CHECK_EQ(put.value.size(), size_t(20 * 1024 * 1024));
         context.MarkBusinessStarted();
         ++put_calls;
@@ -127,7 +135,9 @@ int main() {
       } else if (h.type == MsgType::kKvGetReq) {
         KvGetReq get;
         s = DecodeKvGetReq(body, &get);
-        if (!s.ok()) return s;
+        if (!s.ok()) {
+          return s;
+        }
         context.MarkBusinessStarted();
         ++get_calls;
         h.type = MsgType::kKvGetResp;
@@ -137,14 +147,17 @@ int main() {
       } else if (h.type == MsgType::kRaftInstallSnapshotReq) {
         RaftInstallSnapshotReq snapshot;
         s = DecodeRaftInstallSnapshotReq(body, &snapshot);
-        if (!s.ok()) return s;
+        if (!s.ok()) {
+          return s;
+        }
         CHECK_EQ(snapshot.data.size(), size_t(20 * 1024 * 1024));
         context.MarkBusinessStarted();
         ++snapshot_calls;
         h.type = MsgType::kRaftInstallSnapshotResp;
         s = EncodeRaftInstallSnapshotResp(RaftInstallSnapshotResp{1, 1}, &out);
-      } else
+      } else {
         return Status::InvalidArgument("unexpected test request");
+      }
       return s.ok() ? EncodeLogicalPayload(h, out, response) : s;
     }));
     CHECK_OK(server.Start("127.0.0.1", 0));
@@ -337,7 +350,9 @@ int main() {
           }
         }
       }
-      if (fd >= 0) ::close(fd);
+      if (fd >= 0) {
+        ::close(fd);
+      }
     });
     RpcClientOptions options;
     options.enable_v2 = true;

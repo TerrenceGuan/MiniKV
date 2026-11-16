@@ -1,7 +1,7 @@
 #include "raft/state_machine.h"
 
-#include "minikv/options.h"
 #include "engine/coding.h"
+#include "minikv/options.h"
 #include "minikv/slice.h"
 
 namespace minikv {
@@ -52,8 +52,8 @@ KvCommand::Kind KvCommand::Parse(const std::string& cmd, std::string* key,
 
 KvStateMachine::KvStateMachine(DB* db) : db_(db) {}
 
-Status KvStateMachine::Apply(LogIndex /* 日志索引 index */, Term /* 任期 term */,
-                             const std::string& command) {
+Status KvStateMachine::Apply(LogIndex /* 日志索引 index */,
+                             Term /* 任期 term */, const std::string& command) {
   if (db_ == nullptr) {
     return Status::InvalidArgument("null db");
   }
@@ -61,26 +61,33 @@ Status KvStateMachine::Apply(LogIndex /* 日志索引 index */, Term /* 任期 t
   std::string value;
   const KvCommand::Kind k = KvCommand::Parse(command, &key, &value);
   WriteOptions w;
-  // Raft 协议消息 协议消息 records last_applied only after this durable write succeeds.
+  // Raft 协议消息 协议消息 records last_applied only after this durable write
+  // succeeds.
   w.sync = true;
   if (command.empty()) {
     return Status::OK();  // Raft 协议消息 协议消息 leadership/read barrier.
   }
   if (k == KvCommand::Kind::kPut) {
     Status s = db_->Put(w, key, value);
-    if (s.ok()) state_[key] = ValueState{false, value};
+    if (s.ok()) {
+      state_[key] = ValueState{false, value};
+    }
     return s;
   }
   if (k == KvCommand::Kind::kDelete) {
     Status s = db_->Delete(w, key);
-    if (s.ok()) state_[key] = ValueState{true, std::string()};
+    if (s.ok()) {
+      state_[key] = ValueState{true, std::string()};
+    }
     return s;
   }
   return Status::Corruption("unknown kv command");
 }
 
 Status KvStateMachine::CreateSnapshot(std::string* data) {
-  if (data == nullptr) return Status::InvalidArgument("null snapshot output");
+  if (data == nullptr) {
+    return Status::InvalidArgument("null snapshot output");
+  }
   data->clear();
   PutFixed32(data, 0x4b565331);  // KVS1 格式标记
   PutFixed32(data, static_cast<uint32_t>(state_.size()));
@@ -93,7 +100,9 @@ Status KvStateMachine::CreateSnapshot(std::string* data) {
 }
 
 Status KvStateMachine::RestoreSnapshot(const std::string& data) {
-  if (db_ == nullptr) return Status::InvalidArgument("null db");
+  if (db_ == nullptr) {
+    return Status::InvalidArgument("null db");
+  }
   if (data.size() < 8 || DecodeFixed32(data.data()) != 0x4b565331) {
     return Status::Corruption("bad KV snapshot");
   }
@@ -106,7 +115,9 @@ Status KvStateMachine::RestoreSnapshot(const std::string& data) {
   WriteOptions w;
   w.sync = true;
   for (uint32_t i = 0; i < count; ++i) {
-    if (input.empty()) return Status::Corruption("truncated KV snapshot");
+    if (input.empty()) {
+      return Status::Corruption("truncated KV snapshot");
+    }
     if (input[0] != 0 && input[0] != 1) {
       return Status::Corruption("bad KV snapshot value kind");
     }
@@ -122,10 +133,14 @@ Status KvStateMachine::RestoreSnapshot(const std::string& data) {
     std::string value_string(value.data(), value.size());
     Status s = deleted ? db_->Delete(w, key_string)
                        : db_->Put(w, key_string, value_string);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     restored[key_string] = ValueState{deleted, std::move(value_string)};
   }
-  if (!input.empty()) return Status::Corruption("trailing KV snapshot bytes");
+  if (!input.empty()) {
+    return Status::Corruption("trailing KV snapshot bytes");
+  }
   state_ = std::move(restored);
   return Status::OK();
 }

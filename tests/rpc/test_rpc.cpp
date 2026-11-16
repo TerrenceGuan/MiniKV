@@ -1,14 +1,14 @@
+#include <atomic>
+#include <chrono>
+#include <string>
+#include <thread>
+#include <vector>
+
 #include "rpc/client.h"
 #include "rpc/codec.h"
 #include "rpc/message.h"
 #include "rpc/server.h"
 #include "tests/testharness.h"
-
-#include <chrono>
-#include <atomic>
-#include <string>
-#include <thread>
-#include <vector>
 
 namespace {
 
@@ -58,7 +58,8 @@ minikv::Status DefaultEchoHandler(const std::string& req_payload,
     return minikv::rpc::EncodePayload(rh, out_body, resp_payload);
   }
 
-  return minikv::Status::InvalidArgument("unsupported msg type in test handler");
+  return minikv::Status::InvalidArgument(
+      "unsupported msg type in test handler");
 }
 
 }  // 命名空间
@@ -93,7 +94,8 @@ int main() {
     minikv::test::LogStep("codec: truncated buffer should not consume");
     consumed = 0;
     payload2.clear();
-    CHECK_OK(minikv::rpc::TryDecodeFrame(frame.substr(0, 3), &consumed, &payload2));
+    CHECK_OK(
+        minikv::rpc::TryDecodeFrame(frame.substr(0, 3), &consumed, &payload2));
     CHECK_EQ(consumed, static_cast<size_t>(0));
 
     minikv::test::LogStep("codec: bad magic rejected");
@@ -147,7 +149,8 @@ int main() {
     impossible_count[41] = static_cast<char>(0xff);
     impossible_count[42] = static_cast<char>(0xff);
     impossible_count[43] = static_cast<char>(0xff);
-    CHECK(!minikv::rpc::DecodeRaftAppendEntriesReq(impossible_count, &ae2).ok());
+    CHECK(
+        !minikv::rpc::DecodeRaftAppendEntriesReq(impossible_count, &ae2).ok());
 
     minikv::rpc::RaftInstallSnapshotReq snapshot;
     snapshot.term = 6;
@@ -178,7 +181,8 @@ int main() {
     minikv::rpc::RpcClient client;
     CHECK_OK(client.Connect("127.0.0.1", port));
     std::string echoed;
-    CHECK_OK(client.CallPing("mini-kv-d1", &echoed, /* 请求编号 request_id= */7));
+    CHECK_OK(
+        client.CallPing("mini-kv-d1", &echoed, /* 请求编号 request_id= */ 7));
     CHECK_EQ(echoed, std::string("mini-kv-d1"));
     client.Close();
   }
@@ -198,7 +202,9 @@ int main() {
         }
       });
     }
-    for (auto& client : clients) client.join();
+    for (auto& client : clients) {
+      client.join();
+    }
     CHECK_EQ(failures.load(), 0);
   }
 

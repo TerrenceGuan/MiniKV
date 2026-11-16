@@ -1,14 +1,14 @@
 #pragma once
 
-#include "engine/dbformat.h"
-#include "env.h"
-#include "minikv/slice.h"
-#include "minikv/status.h"
-
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "engine/dbformat.h"
+#include "env.h"
+#include "minikv/slice.h"
+#include "minikv/status.h"
 
 namespace minikv {
 
@@ -28,8 +28,12 @@ class TableBuilder {
   void Add(const Slice& key, const Slice& value);
   Status Finish();
   Status Abandon();
-  uint64_t FileSize() const { return offset_; }
-  uint64_t NumEntries() const { return offsets_.size(); }
+  uint64_t FileSize() const {
+    return offset_;
+  }
+  uint64_t NumEntries() const {
+    return offsets_.size();
+  }
 
  private:
   Env* env_;
@@ -54,9 +58,15 @@ class Table {
   Status Get(const Slice& user_key, SequenceNumber snapshot, std::string* value,
              bool* found, SequenceNumber* found_sequence = nullptr);
 
-  uint64_t number() const { return number_; }
-  void set_number(uint64_t n) { number_ = n; }
-  uint64_t file_size() const { return file_size_; }
+  uint64_t number() const {
+    return number_;
+  }
+  void set_number(uint64_t n) {
+    number_ = n;
+  }
+  uint64_t file_size() const {
+    return file_size_;
+  }
 
   class Iterator {
    public:
@@ -66,7 +76,9 @@ class Table {
     void Next();
     Slice key() const;    // 内部键
     Slice value() const;  // 用户值
-    Status status() const { return status_; }
+    Status status() const {
+      return status_;
+    }
 
    private:
     Table* table_;
@@ -77,13 +89,16 @@ class Table {
     bool valid_ = false;
   };
 
-  Iterator* NewIterator() { return new Iterator(this); }
+  Iterator* NewIterator() {
+    return new Iterator(this);
+  }
 
  private:
   Table(std::unique_ptr<RandomAccessFile> file, std::vector<uint64_t> offsets,
         uint64_t file_size);
 
-  Status ReadEntry(uint64_t offset, std::string* ikey, std::string* value) const;
+  Status ReadEntry(uint64_t offset, std::string* ikey,
+                   std::string* value) const;
 
   std::unique_ptr<RandomAccessFile> file_;
   std::vector<uint64_t> offsets_;

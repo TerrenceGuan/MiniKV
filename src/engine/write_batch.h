@@ -31,7 +31,9 @@ class WriteBatch {
   SequenceNumber Sequence() const;
 
   size_t Count() const;
-  Slice Contents() const { return Slice(rep_); }
+  Slice Contents() const {
+    return Slice(rep_);
+  }
   void SetContents(const Slice& contents);
 
   // 按编码顺序回调每条操作。

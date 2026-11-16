@@ -35,8 +35,12 @@ class WalReader {
 
   // 已通过长度、CRC 校验的物理记录末尾偏移。仅在 EOF 且 status OK
   // 时用于续写修复。
-  uint64_t complete_offset() const { return complete_offset_; }
-  bool truncated_tail() const { return truncated_tail_; }
+  uint64_t complete_offset() const {
+    return complete_offset_;
+  }
+  bool truncated_tail() const {
+    return truncated_tail_;
+  }
 
  private:
   std::unique_ptr<SequentialFile> file_;

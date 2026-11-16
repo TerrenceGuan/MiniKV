@@ -105,17 +105,23 @@ void MakePrevFixture(const std::string& dir) {
   CHECK(child >= 0);
   if (child == 0) {
     minikv::DB* db = nullptr;
-    if (!minikv::DB::Open(Options(8 * 1024), dir, &db).ok()) ::_exit(20);
+    if (!minikv::DB::Open(Options(8 * 1024), dir, &db).ok()) {
+      ::_exit(20);
+    }
     static_cast<minikv::DBImpl*>(db)->SetBackgroundPausedForTest(true);
     for (int i = 0; i < 100; ++i) {
-      if (!db->Put({}, "k" + std::to_string(i), std::string(256, 'v')).ok())
+      if (!db->Put({}, "k" + std::to_string(i), std::string(256, 'v')).ok()) {
         ::_exit(21);
+      }
       minikv::VersionEdit edit;
       bool found = false;
       if (!minikv::LoadManifest(minikv::Env::Default(), dir, &edit, &found)
-               .ok())
+               .ok()) {
         ::_exit(22);
-      if (found && edit.prev_log_number != 0) ::_exit(0);
+      }
+      if (found && edit.prev_log_number != 0) {
+        ::_exit(0);
+      }
     }
     ::_exit(23);
   }

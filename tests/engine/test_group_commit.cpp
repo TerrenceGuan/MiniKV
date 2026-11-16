@@ -32,7 +32,9 @@ bool IsWalFd(int fd) {
   std::snprintf(name, sizeof(name), "/proc/self/fd/%d", fd);
   char path[4096];
   const ssize_t n = ::readlink(name, path, sizeof(path) - 1);
-  if (n < 4) return false;
+  if (n < 4) {
+    return false;
+  }
   path[n] = '\0';
   return std::string(path).compare(static_cast<size_t>(n) - 4, 4, ".log") == 0;
 }
@@ -53,7 +55,9 @@ bool WaitUntil(const std::function<bool()>& condition) {
   const auto deadline =
       std::chrono::steady_clock::now() + std::chrono::seconds(5);
   while (!condition()) {
-    if (std::chrono::steady_clock::now() >= deadline) return false;
+    if (std::chrono::steady_clock::now() >= deadline) {
+      return false;
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   return true;
@@ -69,7 +73,9 @@ std::vector<minikv::Status> ConcurrentPuts(minikv::DB* db,
   for (size_t i = 0; i < sync.size(); ++i) {
     threads.emplace_back([&, i] {
       ++ready;
-      while (!go.load()) std::this_thread::yield();
+      while (!go.load()) {
+        std::this_thread::yield();
+      }
       minikv::WriteOptions w;
       w.sync = sync[i];
       results[i] = db->Put(w, prefix + std::to_string(i), "value");
@@ -78,7 +84,9 @@ std::vector<minikv::Status> ConcurrentPuts(minikv::DB* db,
   CHECK(
       WaitUntil([&] { return ready.load() == static_cast<int>(sync.size()); }));
   go = true;
-  for (auto& t : threads) t.join();
+  for (auto& t : threads) {
+    t.join();
+  }
   return results;
 }
 
@@ -98,7 +106,9 @@ int CountWalRecords(const std::string& path) {
   minikv::Slice record;
   std::string scratch;
   minikv::Status status;
-  while (reader.ReadRecord(&record, &scratch, &status)) ++count;
+  while (reader.ReadRecord(&record, &scratch, &status)) {
+    ++count;
+  }
   CHECK_OK(status);
   return count;
 }
@@ -112,7 +122,9 @@ void TestSyncGroup(const std::string& name, const std::vector<bool>& sync,
       minikv::DB::Open(GroupOptions(static_cast<int>(sync.size())), dir, &db));
   wal_syncs = 0;
   const auto results = ConcurrentPuts(db, sync, "key-");
-  for (const auto& result : results) CHECK_OK_QUIET(result);
+  for (const auto& result : results) {
+    CHECK_OK_QUIET(result);
+  }
   minikv::test::Log("  " + name +
                     " WAL fsync count=" + std::to_string(wal_syncs.load()));
   CHECK_EQ(wal_syncs.load(), expected_syncs);
@@ -199,10 +211,11 @@ void TestAppendFailure() {
   int recovered = 0;
   for (int i = 0; i < 4; ++i) {
     const auto s = db->Get({}, "append-" + std::to_string(i), &value);
-    if (s.ok())
+    if (s.ok()) {
       ++recovered;
-    else
+    } else {
       CHECK(s.IsNotFound());
+    }
   }
   CHECK_EQ(recovered, 1);
   CHECK_OK(db->Close());
@@ -224,11 +237,15 @@ void TestRotation() {
       for (int i = 0; i < 30; ++i) {
         const std::string key =
             "rotation-" + std::to_string(t) + "-" + std::to_string(i);
-        if (!db->Put({}, key, std::string(256, 'v')).ok()) ++failures;
+        if (!db->Put({}, key, std::string(256, 'v')).ok()) {
+          ++failures;
+        }
       }
     });
   }
-  for (auto& t : threads) t.join();
+  for (auto& t : threads) {
+    t.join();
+  }
   CHECK_EQ(failures.load(), 0);
   CHECK_OK(db->Close());
   delete db;
@@ -255,7 +272,9 @@ void TestOversizedSingleWriter() {
   CHECK_OK(minikv::DB::Open(options, dir, &db));
   wal_syncs = 0;
   const auto results = ConcurrentPuts(db, {true, true, true, true}, "single-");
-  for (const auto& result : results) CHECK_OK_QUIET(result);
+  for (const auto& result : results) {
+    CHECK_OK_QUIET(result);
+  }
   CHECK_EQ(wal_syncs.load(), 4);
   CheckKeys(db, "single-", 4);
   CHECK_OK(db->Close());
@@ -274,8 +293,9 @@ void TestCloseWithPausedFlush() {
   std::thread writer([&] {
     for (int i = 0; i < 80; ++i) {
       if (!db->Put({}, "paused-" + std::to_string(i), std::string(256, 'v'))
-               .ok())
+               .ok()) {
         break;
+      }
       ++acknowledged;
     }
   });

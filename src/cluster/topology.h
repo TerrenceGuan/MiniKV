@@ -1,11 +1,11 @@
 #pragma once
 
+#include <string>
+#include <vector>
+
 #include "cluster/shard_router.h"
 #include "minikv/status.h"
 #include "raft/types.h"
-
-#include <string>
-#include <vector>
 
 namespace minikv {
 namespace cluster {

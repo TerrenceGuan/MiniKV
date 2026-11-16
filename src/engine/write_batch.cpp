@@ -6,10 +6,14 @@
 namespace minikv {
 namespace {
 
-void SetCount(std::string* rep, uint32_t n) { EncodeFixed32(&(*rep)[8], n); }
+void SetCount(std::string* rep, uint32_t n) {
+  EncodeFixed32(&(*rep)[8], n);
+}
 
 uint32_t GetCount(const std::string& rep) {
-  if (rep.size() < WriteBatch::kHeader) return 0;
+  if (rep.size() < WriteBatch::kHeader) {
+    return 0;
+  }
   return DecodeFixed32(rep.data() + 8);
 }
 
@@ -44,9 +48,13 @@ Status ParseBatch(const std::string& rep, WriteBatch::Handler* handler) {
       if (!GetLengthPrefixedSlice(&input, &value)) {
         return Status::Corruption("bad WriteBatch value");
       }
-      if (handler) handler->Put(key, value);
+      if (handler) {
+        handler->Put(key, value);
+      }
     } else if (type == kTypeDeletion) {
-      if (handler) handler->Delete(key);
+      if (handler) {
+        handler->Delete(key);
+      }
     } else {
       return Status::Corruption("unknown WriteBatch tag");
     }
@@ -60,7 +68,9 @@ Status ParseBatch(const std::string& rep, WriteBatch::Handler* handler) {
 
 }  // 命名空间
 
-WriteBatch::WriteBatch() { Clear(); }
+WriteBatch::WriteBatch() {
+  Clear();
+}
 
 void WriteBatch::Clear() {
   rep_.clear();
@@ -77,7 +87,9 @@ SequenceNumber WriteBatch::Sequence() const {
   return DecodeFixed64(rep_.data());
 }
 
-size_t WriteBatch::Count() const { return GetCount(rep_); }
+size_t WriteBatch::Count() const {
+  return GetCount(rep_);
+}
 
 void WriteBatch::SetContents(const Slice& contents) {
   rep_.assign(contents.data(), contents.size());
@@ -96,7 +108,9 @@ void WriteBatch::Delete(const Slice& key) {
   PutLengthPrefixedSlice(&rep_, key);
 }
 
-Status WriteBatch::Validate() const { return ParseBatch(rep_, nullptr); }
+Status WriteBatch::Validate() const {
+  return ParseBatch(rep_, nullptr);
+}
 
 Status WriteBatch::Iterate(Handler* handler) const {
   if (handler == nullptr) {
@@ -105,7 +119,9 @@ Status WriteBatch::Iterate(Handler* handler) const {
   // 这里只解码、校验并按顺序分派操作；实际把连续序号写入 MemTable 的是
   // InsertInto。 两遍处理避免畸形输入只调用有状态 Handler 的一部分。
   Status s = Validate();
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   return ParseBatch(rep_, handler);
 }
 

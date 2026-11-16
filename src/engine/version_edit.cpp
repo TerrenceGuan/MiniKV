@@ -37,7 +37,9 @@ Status SaveManifest(Env* env, const std::string& dbname,
                     const VersionEdit& edit, ManifestSaveOutcome* outcome) {
   // 仅关心 Status 的调用方可以不接收结果确定性。
   ManifestSaveOutcome ignored;
-  if (outcome == nullptr) outcome = &ignored;
+  if (outcome == nullptr) {
+    outcome = &ignored;
+  }
   *outcome = ManifestSaveOutcome::kNotInstalled;
   const std::string tmp = TempFileName(dbname, "MANIFEST.tmp");
   const std::string final_path = ManifestFileName(dbname);
@@ -80,7 +82,9 @@ Status SaveManifest(Env* env, const std::string& dbname,
   // 新名称虽可见，但目录同步失败后无法确定掉电后是否保留；
   // 调用方不得删除新旧 MANIFEST 任一版本可能引用的文件。
   s = env->SyncDir(dbname);
-  if (s.ok()) *outcome = ManifestSaveOutcome::kInstalled;
+  if (s.ok()) {
+    *outcome = ManifestSaveOutcome::kInstalled;
+  }
   return s;
 }
 

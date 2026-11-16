@@ -15,9 +15,15 @@ class Slice {
   Slice(const std::string& s) : data_(s.data()), size_(s.size()) {}
   Slice(const char* s) : data_(s), size_(s == nullptr ? 0 : strlen(s)) {}
 
-  const char* data() const { return data_; }
-  size_t size() const { return size_; }
-  bool empty() const { return size_ == 0; }
+  const char* data() const {
+    return data_;
+  }
+  size_t size() const {
+    return size_;
+  }
+  bool empty() const {
+    return size_ == 0;
+  }
 
   char operator[](size_t i) const {
     assert(i < size_);
@@ -35,7 +41,9 @@ class Slice {
     size_ -= n;
   }
 
-  std::string ToString() const { return std::string(data_, size_); }
+  std::string ToString() const {
+    return std::string(data_, size_);
+  }
 
   int compare(const Slice& b) const;
 
@@ -52,6 +60,8 @@ inline bool operator==(const Slice& a, const Slice& b) {
   return a.compare(b) == 0;
 }
 
-inline bool operator!=(const Slice& a, const Slice& b) { return !(a == b); }
+inline bool operator!=(const Slice& a, const Slice& b) {
+  return !(a == b);
+}
 
 }  // 命名空间 minikv

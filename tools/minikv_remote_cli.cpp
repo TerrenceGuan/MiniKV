@@ -22,7 +22,9 @@ int main(int argc, char** argv) {
   } else if (command == "get" && argc == 5) {
     std::string value;
     s = client.Get(argv[4], &value);
-    if (s.ok()) std::cout << value << "\n";
+    if (s.ok()) {
+      std::cout << value << "\n";
+    }
   } else if (command == "delete" && argc == 5) {
     s = client.Delete(argv[4]);
   } else {
@@ -37,6 +39,8 @@ int main(int argc, char** argv) {
     std::cerr << s.ToString() << "\n";
     return 1;
   }
-  if (command != "get") std::cout << "OK\n";
+  if (command != "get") {
+    std::cout << "OK\n";
+  }
   return 0;
 }

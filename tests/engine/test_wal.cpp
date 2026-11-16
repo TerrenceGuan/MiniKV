@@ -1,8 +1,8 @@
+#include <string>
+
 #include "engine/wal.h"
 #include "env.h"
 #include "tests/testharness.h"
-
-#include <string>
 
 int main() {
   minikv::test::LogSection("TEST SUITE: test_wal (小节 S4)");

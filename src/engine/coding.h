@@ -1,10 +1,10 @@
 #pragma once
 
-#include "minikv/slice.h"
-
 #include <cstdint>
 #include <cstring>
 #include <string>
+
+#include "minikv/slice.h"
 
 namespace minikv {
 

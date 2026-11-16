@@ -24,15 +24,21 @@ int main() {
   server.SetHandler([&](const std::string& request, std::string* response) {
     ++handled;
     const int this_mode = mode.load();
-    if (this_mode == 1) return Status::IOError("injected lost response");
-    if (this_mode == 2)
+    if (this_mode == 1) {
+      return Status::IOError("injected lost response");
+    }
+    if (this_mode == 2) {
       std::this_thread::sleep_for(std::chrono::milliseconds(230));
-    if (this_mode == 3)
+    }
+    if (this_mode == 3) {
       std::this_thread::sleep_for(std::chrono::milliseconds(95));
+    }
     RpcHeader header;
     std::string body;
     Status s = DecodePayload(request, &header, &body);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     std::string out;
     if (header.type == MsgType::kKvPutReq) {
       header.type = MsgType::kKvPutResp;
@@ -183,7 +189,9 @@ int main() {
     CHECK_OK(EncodePayload(request_header, response_body, &response_payload));
     CHECK_OK(EncodeFrame(response_payload, &response_frame));
     for (char byte : response_frame) {
-      if (::send(fd, &byte, 1, MSG_NOSIGNAL) != 1) break;
+      if (::send(fd, &byte, 1, MSG_NOSIGNAL) != 1) {
+        break;
+      }
       std::this_thread::sleep_for(std::chrono::milliseconds(40));
     }
     ::close(fd);

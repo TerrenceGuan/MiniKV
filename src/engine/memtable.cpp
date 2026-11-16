@@ -19,9 +19,13 @@ Slice GetLengthPrefixedSlice(const char* data) {
 
 MemTable::MemTable() : comparator_(), refs_(0), table_(comparator_, &arena_) {}
 
-MemTable::~MemTable() { assert(refs_ == 0); }
+MemTable::~MemTable() {
+  assert(refs_ == 0);
+}
 
-size_t MemTable::ApproximateMemoryUsage() { return arena_.MemoryUsage(); }
+size_t MemTable::ApproximateMemoryUsage() {
+  return arena_.MemoryUsage();
+}
 
 void MemTable::Add(SequenceNumber s, ValueType type, const Slice& key,
                    const Slice& value) {
@@ -86,16 +90,22 @@ Status MemTable::Get(const LookupKey& lkey, std::string* value) {
 
 MemTable::Iterator::Iterator(MemTable* table) : iter_(&table->table_) {}
 
-bool MemTable::Iterator::Valid() const { return iter_.Valid(); }
+bool MemTable::Iterator::Valid() const {
+  return iter_.Valid();
+}
 
-void MemTable::Iterator::SeekToFirst() { iter_.SeekToFirst(); }
+void MemTable::Iterator::SeekToFirst() {
+  iter_.SeekToFirst();
+}
 
 void MemTable::Iterator::Seek(const Slice& k) {
   // 需要 length-prefixed 形式；调用方应构造完整 memtable key。
   iter_.Seek(k.data());
 }
 
-void MemTable::Iterator::Next() { iter_.Next(); }
+void MemTable::Iterator::Next() {
+  iter_.Next();
+}
 
 Slice MemTable::Iterator::key() const {
   return GetLengthPrefixedSlice(iter_.key());

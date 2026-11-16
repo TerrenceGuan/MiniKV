@@ -39,24 +39,46 @@ class RpcRequestContext {
   bool Cancelled() const {
     return cancelled_.load() || std::chrono::steady_clock::now() >= deadline_;
   }
-  bool StopRequested() const { return cancelled_.load(); }
+  bool StopRequested() const {
+    return cancelled_.load();
+  }
   bool DeadlineExpired() const {
     return std::chrono::steady_clock::now() >= deadline_;
   }
-  bool Cancel() { return !cancelled_.exchange(true); }
-  bool MarkTimeoutOnce() { return !timeout_counted_.exchange(true); }
+  bool Cancel() {
+    return !cancelled_.exchange(true);
+  }
+  bool MarkTimeoutOnce() {
+    return !timeout_counted_.exchange(true);
+  }
   bool PublishOnce(RpcRequestCompletion value) {
     auto expected = RpcRequestCompletion::kPending;
     return completion_.compare_exchange_strong(expected, value);
   }
-  RpcRequestCompletion Completion() const { return completion_.load(); }
-  void MarkResponseSent() { response_sent_.store(true); }
-  bool ResponseSent() const { return response_sent_.load(); }
-  void MarkBusinessStarted() const { business_started_.store(true); }
-  bool BusinessStarted() const { return business_started_.load(); }
-  const std::string& Payload() const { return *payload_; }
-  size_t PayloadBytes() const { return payload_->size(); }
-  std::chrono::steady_clock::time_point Deadline() const { return deadline_; }
+  RpcRequestCompletion Completion() const {
+    return completion_.load();
+  }
+  void MarkResponseSent() {
+    response_sent_.store(true);
+  }
+  bool ResponseSent() const {
+    return response_sent_.load();
+  }
+  void MarkBusinessStarted() const {
+    business_started_.store(true);
+  }
+  bool BusinessStarted() const {
+    return business_started_.load();
+  }
+  const std::string& Payload() const {
+    return *payload_;
+  }
+  size_t PayloadBytes() const {
+    return payload_->size();
+  }
+  std::chrono::steady_clock::time_point Deadline() const {
+    return deadline_;
+  }
 
  private:
   const std::chrono::steady_clock::time_point deadline_;
@@ -126,8 +148,12 @@ class RpcServer {
   Status Start(const std::string& host, uint16_t port);
   void Stop();
 
-  uint16_t BoundPort() const { return bound_port_; }
-  bool Running() const { return running_.load(); }
+  uint16_t BoundPort() const {
+    return bound_port_;
+  }
+  bool Running() const {
+    return running_.load();
+  }
 
  private:
   struct Connection;

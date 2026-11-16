@@ -21,7 +21,9 @@ bool IsWalFd(int fd) {
   std::snprintf(link_name, sizeof(link_name), "/proc/self/fd/%d", fd);
   char target[4096];
   const ssize_t n = ::readlink(link_name, target, sizeof(target) - 1);
-  if (n < 0) return false;
+  if (n < 0) {
+    return false;
+  }
   target[n] = '\0';
   const std::string path(target);
   return path.size() >= 4 && path.compare(path.size() - 4, 4, ".log") == 0;
@@ -48,7 +50,9 @@ void CheckGet(minikv::DB* db, const std::string& key, bool found,
   const auto s = db->Get({}, key, &value);
   if (found) {
     CHECK_OK(s);
-    if (s.ok()) CHECK_EQ(value, expected);
+    if (s.ok()) {
+      CHECK_EQ(value, expected);
+    }
   } else {
     CHECK(s.IsNotFound());
   }

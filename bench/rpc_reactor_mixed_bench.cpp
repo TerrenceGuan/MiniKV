@@ -19,7 +19,9 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 double P99(std::vector<double>* samples) {
-  if (samples->empty()) return 0;
+  if (samples->empty()) {
+    return 0;
+  }
   std::sort(samples->begin(), samples->end());
   return (*samples)[std::min(samples->size() - 1,
                              static_cast<size_t>(0.99 * samples->size()))];
@@ -27,9 +29,13 @@ double P99(std::vector<double>* samples) {
 
 int CountEntries(const char* path) {
   DIR* directory = opendir(path);
-  if (!directory) return -1;
+  if (!directory) {
+    return -1;
+  }
   int count = -2;  // 跳过当前目录和上级目录项
-  while (readdir(directory)) ++count;
+  while (readdir(directory)) {
+    ++count;
+  }
   closedir(directory);
   return count;
 }
@@ -47,8 +53,9 @@ int main(int argc, char** argv) {
   const int slow_threads = argc > 3 ? std::atoi(argv[3]) : 8;
   const int handler_threads = argc > 4 ? std::atoi(argv[4]) : 4;
   if (duration_ms < 1000 || slow_ms <= 0 || slow_threads < 0 ||
-      slow_threads > 32 || handler_threads <= 0)
+      slow_threads > 32 || handler_threads <= 0) {
     return 2;
+  }
   minikv::rpc::RpcServer server;
   auto status = server.SetHandlerPool(handler_threads, 128);
   if (!status.ok()) {
@@ -61,13 +68,20 @@ int main(int argc, char** argv) {
     minikv::rpc::RpcHeader header;
     std::string body;
     auto status = minikv::rpc::DecodePayload(request, &header, &body);
-    if (!status.ok()) return status;
+    if (!status.ok()) {
+      return status;
+    }
     minikv::rpc::Ping ping;
     status = minikv::rpc::DecodePing(body, &ping);
-    if (!status.ok()) return status;
-    if (ping.nonce == "slow")
+    if (!status.ok()) {
+      return status;
+    }
+    if (ping.nonce == "slow") {
       std::this_thread::sleep_for(std::chrono::milliseconds(slow_ms));
-    if (context.Cancelled()) return minikv::Status::IOError("cancelled");
+    }
+    if (context.Cancelled()) {
+      return minikv::Status::IOError("cancelled");
+    }
     header.type = minikv::rpc::MsgType::kPong;
     status = minikv::rpc::EncodePong(minikv::rpc::Pong{ping.nonce}, &body);
     return status.ok() ? minikv::rpc::EncodePayload(header, body, response)
@@ -99,14 +113,18 @@ int main(int argc, char** argv) {
       auto connect_status = client.Connect("127.0.0.1", server.BoundPort(),
                                            Clock::now() + options.call_timeout);
       const bool connected = connect_status.ok();
-      if (!connected) ++results[index].failures;
+      if (!connected) {
+        ++results[index].failures;
+      }
       {
         std::unique_lock<std::mutex> lock(gate);
         ++ready;
         cv.notify_all();
         cv.wait(lock, [&] { return go; });
       }
-      if (!connected) return;
+      if (!connected) {
+        return;
+      }
       uint64_t sequence = 0;
       while (Clock::now() < stop_at) {
         minikv::rpc::RpcHeader header;
@@ -117,30 +135,36 @@ int main(int argc, char** argv) {
         const std::string nonce = results[index].slow ? "slow" : "fast";
         auto call_status =
             minikv::rpc::EncodePing(minikv::rpc::Ping{nonce}, &body);
-        if (call_status.ok())
+        if (call_status.ok()) {
           call_status = minikv::rpc::EncodePayload(header, body, &request);
+        }
         const auto begin = Clock::now();
-        if (call_status.ok())
+        if (call_status.ok()) {
           call_status =
               client.Call(request, &response, begin + options.call_timeout);
+        }
         if (call_status.ok()) {
           minikv::rpc::RpcHeader reply;
           call_status = minikv::rpc::DecodePayload(response, &reply, &body);
           if (call_status.ok() && (reply.type != minikv::rpc::MsgType::kPong ||
-                                   reply.request_id != header.request_id))
+                                   reply.request_id != header.request_id)) {
             call_status = minikv::Status::Corruption("wrong response");
+          }
           minikv::rpc::Pong pong;
-          if (call_status.ok())
+          if (call_status.ok()) {
             call_status = minikv::rpc::DecodePong(body, &pong);
-          if (call_status.ok() && pong.nonce != nonce)
+          }
+          if (call_status.ok() && pong.nonce != nonce) {
             call_status = minikv::Status::Corruption("wrong Pong nonce");
+          }
         }
-        if (call_status.ok())
+        if (call_status.ok()) {
           results[index].latencies.push_back(
               std::chrono::duration<double, std::micro>(Clock::now() - begin)
                   .count());
-        else
+        } else {
           ++results[index].failures;
+        }
       }
     });
   }
@@ -154,7 +178,9 @@ int main(int argc, char** argv) {
     go = true;
   }
   cv.notify_all();
-  for (auto& worker : workers) worker.join();
+  for (auto& worker : workers) {
+    worker.join();
+  }
   const auto stats = server.GetStats();
   server.Stop();
   const auto after = server.GetStats();
@@ -172,7 +198,9 @@ int main(int argc, char** argv) {
     target.insert(target.end(), result.latencies.begin(),
                   result.latencies.end());
   }
-  if (slow_threads == kThreads) min_fast_ops = 0;
+  if (slow_threads == kThreads) {
+    min_fast_ops = 0;
+  }
   rusage usage{};
   getrusage(RUSAGE_SELF, &usage);
   const auto cpu_ms = [](const rusage& r) {

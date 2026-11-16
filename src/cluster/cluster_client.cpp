@@ -8,7 +8,9 @@ namespace cluster {
 
 ClusterClient::ClusterClient() = default;
 
-ClusterClient::~ClusterClient() { Close(); }
+ClusterClient::~ClusterClient() {
+  Close();
+}
 
 Status ClusterClient::Open(const ShardClusterOptions& opt) {
   Close();
@@ -84,7 +86,9 @@ ClusterTopology ClusterClient::Topology() const {
   return cluster_->Topology();
 }
 
-void ClusterClient::SetAutoTick(bool on) { auto_tick_ = on; }
+void ClusterClient::SetAutoTick(bool on) {
+  auto_tick_ = on;
+}
 
 void ClusterClient::TickForTest(uint64_t now_ms) {
   logical_now_ms_ = now_ms;

@@ -126,7 +126,9 @@ int main() {
       CHECK_OK(builder.Finish());
     }
     std::vector<minikv::Table*> inputs;
-    for (const auto& table : old_tables) inputs.push_back(table.get());
+    for (const auto& table : old_tables) {
+      inputs.push_back(table.get());
+    }
     CHECK_OK(minikv::CompactTables(minikv::Env::Default(),
                                    minikv::TableFileName(ordered, 7), inputs));
     minikv::VersionEdit edit;

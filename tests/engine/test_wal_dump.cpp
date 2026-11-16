@@ -1,10 +1,10 @@
+#include <string>
+#include <vector>
+
 #include "engine/wal.h"
 #include "engine/write_batch.h"
 #include "env.h"
 #include "tests/testharness.h"
-
-#include <string>
-#include <vector>
 
 namespace {
 
@@ -55,7 +55,8 @@ int main() {
     minikv::test::Log("  wal written: " + path);
   }
 
-  minikv::test::LogStep("read WAL and decode each WriteBatch (same path as dump tool)");
+  minikv::test::LogStep(
+      "read WAL and decode each WriteBatch (same path as dump tool)");
   {
     std::unique_ptr<minikv::SequentialFile> file;
     CHECK_OK(env->NewSequentialFile(path, &file));
@@ -95,7 +96,7 @@ int main() {
     CHECK_EQ(all.lines[2], std::string("Delete k1"));
   }
 
-  minikv::test::LogStep(
-      "tip: demo with tool -> ./build/minikv_wal_dump " + path);
+  minikv::test::LogStep("tip: demo with tool -> ./build/minikv_wal_dump " +
+                        path);
   return minikv::test::Report("test_wal_dump");
 }

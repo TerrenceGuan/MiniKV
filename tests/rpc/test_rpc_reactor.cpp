@@ -24,7 +24,9 @@ size_t OpenFds() {
   DIR* directory = ::opendir("/proc/self/fd");
   CHECK(directory != nullptr);
   size_t count = 0;
-  while (::readdir(directory) != nullptr) ++count;
+  while (::readdir(directory) != nullptr) {
+    ++count;
+  }
   ::closedir(directory);
   return count;
 }
@@ -56,7 +58,9 @@ Status Echo(const std::string& request, std::string* response) {
   RpcHeader header;
   std::string body;
   Status s = DecodePayload(request, &header, &body);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   header.type = MsgType::kPong;
   return EncodePayload(header, body, response);
 }
@@ -64,8 +68,9 @@ Status Echo(const std::string& request, std::string* response) {
 template <typename Predicate>
 bool Wait(Predicate predicate) {
   const auto until = Clock::now() + std::chrono::seconds(3);
-  while (!predicate() && Clock::now() < until)
+  while (!predicate() && Clock::now() < until) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
   return predicate();
 }
 
@@ -105,10 +110,14 @@ int main() {
     CHECK_OK(server.SetHandlerPool(2, 4));
     CHECK_OK(server.Start("127.0.0.1", 0));
     std::vector<int> fds;
-    for (int i = 0; i < 80; ++i) fds.push_back(Connect(server.BoundPort()));
+    for (int i = 0; i < 80; ++i) {
+      fds.push_back(Connect(server.BoundPort()));
+    }
     CHECK(Wait([&] { return server.ActiveConnections() == 80; }));
     CHECK_EQ(server.GetStats().active_workers, size_t(2));
-    for (int fd : fds) ::close(fd);
+    for (int fd : fds) {
+      ::close(fd);
+    }
     server.Stop();
     CheckDrained(server);
   }
@@ -220,7 +229,9 @@ int main() {
       RpcHeader header;
       std::string body;
       Status s = DecodePayload(req, &header, &body);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       header.type = MsgType::kPong;
       return EncodePayload(header, std::string(3000, 'x'), resp);
     }));

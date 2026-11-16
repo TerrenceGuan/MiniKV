@@ -1,11 +1,11 @@
 #pragma once
 
+#include <string>
+
 #include "engine/arena.h"
 #include "engine/dbformat.h"
 #include "engine/skiplist.h"
 #include "minikv/status.h"
-
-#include <string>
 
 namespace minikv {
 
@@ -15,7 +15,9 @@ class MemTable {
   MemTable(const MemTable&) = delete;
   MemTable& operator=(const MemTable&) = delete;
 
-  void Ref() { ++refs_; }
+  void Ref() {
+    ++refs_;
+  }
   void Unref() {
     --refs_;
     assert(refs_ >= 0);
@@ -54,7 +56,9 @@ class MemTable {
     Table::Iterator iter_;
   };
 
-  Iterator* NewIterator() { return new Iterator(this); }
+  Iterator* NewIterator() {
+    return new Iterator(this);
+  }
 
  private:
   ~MemTable();

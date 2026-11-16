@@ -1,11 +1,11 @@
-#include "minikv/db.h"
-#include "engine/db_impl.h"
-#include "tests/testharness.h"
-
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <string>
+
+#include "engine/db_impl.h"
+#include "minikv/db.h"
+#include "tests/testharness.h"
 
 namespace {
 void Cleanup(const std::string& dir) {
@@ -34,19 +34,27 @@ void RunBackgroundCrashPoint(const std::string& root,
     options.write_buffer_size = 8 * 1024;
     options.compaction_trigger = enable_compaction ? 2 : 1000;
     minikv::DB* db = nullptr;
-    if (!minikv::DB::Open(options, root, &db).ok()) ::_exit(10);
+    if (!minikv::DB::Open(options, root, &db).ok()) {
+      ::_exit(10);
+    }
     static_cast<minikv::DBImpl*>(db)->SetBackgroundHookForTest(
         [crash_point](const char* reached) {
-          if (crash_point == reached) ::_exit(91);
+          if (crash_point == reached) {
+            ::_exit(91);
+          }
         });
     minikv::WriteOptions write_options;
     write_options.sync = true;
     for (int i = 0; i < 2000; ++i) {
       const std::string key = "point-key-" + std::to_string(i);
-      if (!db->Put(write_options, key, std::string(256, 'v')).ok()) ::_exit(11);
+      if (!db->Put(write_options, key, std::string(256, 'v')).ok()) {
+        ::_exit(11);
+      }
       const int completed = i + 1;
       if (::write(progress[1], &completed, sizeof(completed)) !=
-          static_cast<ssize_t>(sizeof(completed))) ::_exit(12);
+          static_cast<ssize_t>(sizeof(completed))) {
+        ::_exit(12);
+      }
     }
     ::_exit(13);
   }
@@ -93,12 +101,16 @@ int main() {
   CHECK(child >= 0);
   if (child == 0) {
     minikv::DB* db = nullptr;
-    if (!minikv::DB::Open(options, dir, &db).ok()) ::_exit(2);
+    if (!minikv::DB::Open(options, dir, &db).ok()) {
+      ::_exit(2);
+    }
     static_cast<minikv::DBImpl*>(db)->SetBackgroundPausedForTest(true);
     for (int i = 0; i < 40; ++i) {
       const std::string key = "crash-key-" + std::to_string(i);
       const std::string value(256, static_cast<char>('a' + i % 26));
-      if (!db->Put(write_options, key, value).ok()) ::_exit(3);
+      if (!db->Put(write_options, key, value).ok()) {
+        ::_exit(3);
+      }
     }
     // 故意绕过析构函数和 DB::Close。
     ::_exit(0);
@@ -114,8 +126,7 @@ int main() {
     std::string actual;
     const std::string key = "crash-key-" + std::to_string(i);
     CHECK_OK_QUIET(db->Get(minikv::ReadOptions(), key, &actual));
-    CHECK_EQ_QUIET(actual,
-                   std::string(256, static_cast<char>('a' + i % 26)));
+    CHECK_EQ_QUIET(actual, std::string(256, static_cast<char>('a' + i % 26)));
   }
   CHECK_OK(db->Close());
   delete db;

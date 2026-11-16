@@ -1,10 +1,10 @@
 #include "raft/node.h"
 
-#include "engine/coding.h"
-#include "minikv/slice.h"
-
 #include <algorithm>
 #include <cstring>
+
+#include "engine/coding.h"
+#include "minikv/slice.h"
 
 namespace minikv {
 namespace raft {
@@ -27,26 +27,33 @@ std::string EncodeConfiguration(ConfigKind kind,
   std::string out("\xffRC", 3);
   out.push_back(kind == ConfigKind::kJoint ? 'J' : 'F');
   PutFixed32(&out, static_cast<uint32_t>(old_voters.size()));
-  for (NodeId id : old_voters) PutFixed64(&out, id);
+  for (NodeId id : old_voters) {
+    PutFixed64(&out, id);
+  }
   PutFixed32(&out, static_cast<uint32_t>(new_voters.size()));
-  for (NodeId id : new_voters) PutFixed64(&out, id);
+  for (NodeId id : new_voters) {
+    PutFixed64(&out, id);
+  }
   return out;
 }
 
 ConfigKind DecodeConfiguration(const std::string& command,
                                std::set<NodeId>* old_voters,
                                std::set<NodeId>* new_voters) {
-  if (command.size() < 12 ||
-      std::memcmp(command.data(), "\xffRC", 3) != 0 ||
+  if (command.size() < 12 || std::memcmp(command.data(), "\xffRC", 3) != 0 ||
       (command[3] != 'J' && command[3] != 'F')) {
     return ConfigKind::kNone;
   }
   Slice input(command.data() + 4, command.size() - 4);
   auto decode_set = [](Slice* in, std::set<NodeId>* result) {
-    if (in->size() < 4) return false;
+    if (in->size() < 4) {
+      return false;
+    }
     const uint32_t count = DecodeFixed32(in->data());
     in->remove_prefix(4);
-    if (count > in->size() / 8) return false;
+    if (count > in->size() / 8) {
+      return false;
+    }
     result->clear();
     for (uint32_t i = 0; i < count; ++i) {
       result->insert(DecodeFixed64(in->data()));
@@ -54,9 +61,8 @@ ConfigKind DecodeConfiguration(const std::string& command,
     }
     return true;
   };
-  if (!decode_set(&input, old_voters) ||
-      !decode_set(&input, new_voters) || !input.empty() ||
-      old_voters->empty()) {
+  if (!decode_set(&input, old_voters) || !decode_set(&input, new_voters) ||
+      !input.empty() || old_voters->empty()) {
     return ConfigKind::kNone;
   }
   return command[3] == 'J' ? ConfigKind::kJoint : ConfigKind::kFinal;
@@ -69,9 +75,13 @@ Status EncodeSnapshotEnvelope(const std::set<NodeId>& old_voters,
   output->clear();
   PutFixed32(output, 0x52535031);  // RSP1 格式标记
   PutFixed32(output, static_cast<uint32_t>(old_voters.size()));
-  for (NodeId id : old_voters) PutFixed64(output, id);
+  for (NodeId id : old_voters) {
+    PutFixed64(output, id);
+  }
   PutFixed32(output, static_cast<uint32_t>(new_voters.size()));
-  for (NodeId id : new_voters) PutFixed64(output, id);
+  for (NodeId id : new_voters) {
+    PutFixed64(output, id);
+  }
   PutLengthPrefixedSlice(output, state_data);
   return Status::OK();
 }
@@ -86,10 +96,14 @@ Status DecodeSnapshotEnvelope(const std::string& input_data,
   }
   Slice input(input_data.data() + 4, input_data.size() - 4);
   auto decode_set = [](Slice* in, std::set<NodeId>* result) {
-    if (in->size() < 4) return false;
+    if (in->size() < 4) {
+      return false;
+    }
     const uint32_t count = DecodeFixed32(in->data());
     in->remove_prefix(4);
-    if (count > in->size() / 8) return false;
+    if (count > in->size() / 8) {
+      return false;
+    }
     result->clear();
     for (uint32_t i = 0; i < count; ++i) {
       result->insert(DecodeFixed64(in->data()));
@@ -98,9 +112,9 @@ Status DecodeSnapshotEnvelope(const std::string& input_data,
     return true;
   };
   Slice state;
-  if (!decode_set(&input, old_voters) ||
-      !decode_set(&input, new_voters) || old_voters->empty() ||
-      !GetLengthPrefixedSlice(&input, &state) || !input.empty()) {
+  if (!decode_set(&input, old_voters) || !decode_set(&input, new_voters) ||
+      old_voters->empty() || !GetLengthPrefixedSlice(&input, &state) ||
+      !input.empty()) {
     return Status::Corruption("bad Raft snapshot envelope fields");
   }
   state_data->assign(state.data(), state.size());
@@ -117,7 +131,7 @@ RaftNode::RaftNode(RaftConfig config, RaftTransport* transport,
   voters_old_.insert(config_.peers.begin(), config_.peers.end());
   initial_voters_ = voters_old_;
   last_now_ms_ = 0;
-  ResetElectionDeadline(/* 当前毫秒 now_ms= */0);
+  ResetElectionDeadline(/* 当前毫秒 now_ms= */ 0);
 }
 
 Status RaftNode::InitStorage() {
@@ -143,7 +157,9 @@ Status RaftNode::InitStorage() {
   if (snapshot.last_included_index != 0) {
     s = DecodeSnapshotEnvelope(snapshot.data, &snapshot_old, &snapshot_new,
                                &snapshot_state);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
   }
   std::lock_guard<std::mutex> lock(mu_);
   current_term_ = term;
@@ -169,7 +185,9 @@ Status RaftNode::PersistHardStateUnlocked() {
   }
   Status s = storage_->SaveHardState(current_term_, voted_for_, commit_index_,
                                      last_applied_);
-  if (!s.ok() && storage_error_.ok()) storage_error_ = s;
+  if (!s.ok() && storage_error_.ok()) {
+    storage_error_ = s;
+  }
   return s;
 }
 
@@ -178,7 +196,9 @@ Status RaftNode::PersistLogUnlocked() {
     return Status::OK();
   }
   Status s = storage_->SaveLog(log_base_index_, log_base_term_, entries_);
-  if (!s.ok() && storage_error_.ok()) storage_error_ = s;
+  if (!s.ok() && storage_error_.ok()) {
+    storage_error_ = s;
+  }
   return s;
 }
 
@@ -242,13 +262,18 @@ Status RaftNode::SetStateMachine(StateMachine* state_machine) {
     std::set<NodeId> old_voters;
     std::set<NodeId> new_voters;
     std::string state_data;
-    Status s = DecodeSnapshotEnvelope(snapshot_.data, &old_voters,
-                                      &new_voters, &state_data);
-    if (!s.ok()) return s;
+    Status s = DecodeSnapshotEnvelope(snapshot_.data, &old_voters, &new_voters,
+                                      &state_data);
+    if (!s.ok()) {
+      return s;
+    }
     s = state_machine_->RestoreSnapshot(state_data);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
   }
-  // 回放已提交前缀可重建被替换或为空的状态机存储；StateMachine::Apply 必须幂等。
+  // 回放已提交前缀可重建被替换或为空的状态机存储；StateMachine::Apply
+  // 必须幂等。
   last_applied_ = log_base_index_;
   return MaybeApply();
 }
@@ -258,15 +283,21 @@ Status RaftNode::CreateSnapshot() {
   if (state_machine_ == nullptr) {
     return Status::InvalidArgument("state machine is not installed");
   }
-  if (last_applied_ <= log_base_index_) return Status::OK();
+  if (last_applied_ <= log_base_index_) {
+    return Status::OK();
+  }
   Snapshot next;
   next.last_included_index = last_applied_;
   next.last_included_term = TermAt(last_applied_);
   std::string state_data;
   Status s = state_machine_->CreateSnapshot(&state_data);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   s = EncodeSnapshotEnvelope(voters_old_, voters_new_, state_data, &next.data);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
 
   const size_t erase_count =
       static_cast<size_t>(next.last_included_index - log_base_index_);
@@ -274,13 +305,17 @@ Status RaftNode::CreateSnapshot() {
   if (storage_ != nullptr) {
     s = storage_->SaveSnapshot(next);
     if (!s.ok()) {
-      if (storage_error_.ok()) storage_error_ = s;
+      if (storage_error_.ok()) {
+        storage_error_ = s;
+      }
       return s;
     }
-    s = storage_->SaveLog(next.last_included_index,
-                          next.last_included_term, suffix);
+    s = storage_->SaveLog(next.last_included_index, next.last_included_term,
+                          suffix);
     if (!s.ok()) {
-      if (storage_error_.ok()) storage_error_ = s;
+      if (storage_error_.ok()) {
+        storage_error_ = s;
+      }
       return s;
     }
   }
@@ -308,8 +343,12 @@ Status RaftNode::ChangeMembership(const std::vector<NodeId>& voters) {
   bool resume_joint = false;
   {
     std::lock_guard<std::mutex> lock(mu_);
-    if (role_ != Role::kLeader) return Status::InvalidArgument("not leader");
-    if (!storage_error_.ok()) return storage_error_;
+    if (role_ != Role::kLeader) {
+      return Status::InvalidArgument("not leader");
+    }
+    if (!storage_error_.ok()) {
+      return storage_error_;
+    }
     old_voters = voters_old_;
     if (!voters_new_.empty()) {
       if (voters_new_ != target) {
@@ -322,22 +361,30 @@ Status RaftNode::ChangeMembership(const std::vector<NodeId>& voters) {
   if (!resume_joint) {
     // 联合多数派需要新副本投票之前，先让它们追上当前日志。
     for (NodeId id : target) {
-      if (id == config_.id || old_voters.count(id) != 0) continue;
+      if (id == config_.id || old_voters.count(id) != 0) {
+        continue;
+      }
       bool caught_up = false;
       const size_t attempts = static_cast<size_t>(LastLogIndex()) + 2;
       for (size_t i = 0; i < attempts; ++i) {
         ReplicateTo(id);
         std::lock_guard<std::mutex> lock(mu_);
         caught_up = match_index_[id] >= LastLogIndexUnlocked();
-        if (caught_up) break;
+        if (caught_up) {
+          break;
+        }
       }
-      if (!caught_up) return Status::IOError("new voter did not catch up");
+      if (!caught_up) {
+        return Status::IOError("new voter did not catch up");
+      }
     }
 
     LogIndex joint_index = 0;
     {
       std::lock_guard<std::mutex> lock(mu_);
-      if (role_ != Role::kLeader) return Status::IOError("leadership changed");
+      if (role_ != Role::kLeader) {
+        return Status::IOError("leadership changed");
+      }
       entries_.push_back(LogEntry{
           current_term_,
           EncodeConfiguration(ConfigKind::kJoint, old_voters, target)});
@@ -349,16 +396,21 @@ Status RaftNode::ChangeMembership(const std::vector<NodeId>& voters) {
       }
       voters_new_ = target;
       for (NodeId peer : PeersUnlocked()) {
-        if (next_index_.count(peer) == 0)
+        if (next_index_.count(peer) == 0) {
           next_index_[peer] = joint_index;
-        if (match_index_.count(peer) == 0) match_index_[peer] = 0;
+        }
+        if (match_index_.count(peer) == 0) {
+          match_index_[peer] = 0;
+        }
       }
     }
     ReplicateToPeers();
     {
       std::lock_guard<std::mutex> lock(mu_);
       Status s = MaybeAdvanceCommit();
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       if (commit_index_ < joint_index) {
         return Status::IOError("joint configuration was not committed");
       }
@@ -368,10 +420,14 @@ Status RaftNode::ChangeMembership(const std::vector<NodeId>& voters) {
   Status s = Propose(
       EncodeConfiguration(ConfigKind::kFinal, target, std::set<NodeId>()),
       nullptr);
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   {
     std::lock_guard<std::mutex> lock(mu_);
-    if (!IsVoter(config_.id)) BecomeFollower(current_term_, /* 领导者 leader= */0);
+    if (!IsVoter(config_.id)) {
+      BecomeFollower(current_term_, /* 领导者 leader= */ 0);
+    }
   }
   return Status::OK();
 }
@@ -388,7 +444,7 @@ void RaftNode::SetElectionDeadlineForTest(uint64_t deadline_ms) {
 
 void RaftNode::StepDownForTest(Term term) {
   std::lock_guard<std::mutex> lock(mu_);
-  BecomeFollower(term, /* 领导者 leader= */0);
+  BecomeFollower(term, /* 领导者 leader= */ 0);
   ResetElectionDeadline(last_now_ms_);
 }
 
@@ -424,7 +480,9 @@ bool RaftNode::HasQuorum(const std::set<NodeId>& acknowledgements) const {
   auto has_majority = [&acknowledgements](const std::set<NodeId>& voters) {
     size_t count = 0;
     for (NodeId id : voters) {
-      if (acknowledgements.count(id) != 0) ++count;
+      if (acknowledgements.count(id) != 0) {
+        ++count;
+      }
     }
     return count >= voters.size() / 2 + 1;
   };
@@ -448,9 +506,13 @@ Status RaftNode::ApplyConfiguration(const std::string& command) {
   std::set<NodeId> new_voters;
   const ConfigKind kind =
       DecodeConfiguration(command, &old_voters, &new_voters);
-  if (kind == ConfigKind::kNone) return Status::NotFound("not configuration");
+  if (kind == ConfigKind::kNone) {
+    return Status::NotFound("not configuration");
+  }
   if (kind == ConfigKind::kJoint) {
-    if (new_voters.empty()) return Status::Corruption("empty new voter set");
+    if (new_voters.empty()) {
+      return Status::Corruption("empty new voter set");
+    }
     voters_old_ = std::move(old_voters);
     voters_new_ = std::move(new_voters);
   } else {
@@ -467,19 +529,27 @@ Status RaftNode::RebuildConfiguration() {
     std::string state_data;
     Status s = DecodeSnapshotEnvelope(snapshot_.data, &voters_old_,
                                       &voters_new_, &state_data);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
   }
   for (LogIndex i = log_base_index_ + 1; i <= LastLogIndexUnlocked(); ++i) {
     const LogEntry* entry = EntryAt(i);
-    if (entry == nullptr) return Status::Corruption("missing config log entry");
+    if (entry == nullptr) {
+      return Status::Corruption("missing config log entry");
+    }
     std::set<NodeId> old_voters;
     std::set<NodeId> new_voters;
     ConfigKind kind =
         DecodeConfiguration(entry->command, &old_voters, &new_voters);
-    if (kind == ConfigKind::kNone) continue;
+    if (kind == ConfigKind::kNone) {
+      continue;
+    }
     if (i <= commit_index_ || kind == ConfigKind::kJoint) {
       Status s = ApplyConfiguration(entry->command);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
     }
   }
   return Status::OK();
@@ -489,7 +559,9 @@ Term RaftNode::TermAt(LogIndex index) const {
   if (index == 0) {
     return 0;
   }
-  if (index == log_base_index_) return log_base_term_;
+  if (index == log_base_index_) {
+    return log_base_term_;
+  }
   const LogEntry* entry = EntryAt(index);
   return entry == nullptr ? 0 : entry->term;
 }
@@ -505,7 +577,8 @@ LogIndex RaftNode::LastLogIndexUnlocked() const {
   return log_base_index_ + static_cast<LogIndex>(entries_.size());
 }
 
-bool RaftNode::IsLogUpToDate(LogIndex cand_last_index, Term cand_last_term) const {
+bool RaftNode::IsLogUpToDate(LogIndex cand_last_index,
+                             Term cand_last_term) const {
   const LogIndex my_index = LastLogIndexUnlocked();
   const Term my_term = TermAt(my_index);
   if (cand_last_term != my_term) {
@@ -574,41 +647,52 @@ Status RaftNode::MaybeApply() {
   while (last_applied_ < commit_index_) {
     const LogIndex next = last_applied_ + 1;
     const LogEntry* entry = EntryAt(next);
-    if (entry == nullptr) return Status::Corruption("missing committed entry");
+    if (entry == nullptr) {
+      return Status::Corruption("missing committed entry");
+    }
     const LogEntry& e = *entry;
     Status configuration = ApplyConfiguration(e.command);
     if (configuration.ok()) {
       if (role_ == Role::kLeader) {
         for (NodeId peer : PeersUnlocked()) {
-          if (next_index_.count(peer) == 0)
+          if (next_index_.count(peer) == 0) {
             next_index_[peer] = LastLogIndexUnlocked() + 1;
-          if (match_index_.count(peer) == 0) match_index_[peer] = 0;
+          }
+          if (match_index_.count(peer) == 0) {
+            match_index_[peer] = 0;
+          }
         }
       }
     } else if (!configuration.IsNotFound()) {
       return configuration;
     } else if (state_machine_ != nullptr) {
       Status s = state_machine_->Apply(next, e.term, e.command);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
     } else if (apply_cb_) {
       apply_cb_(next, e.term, e.command);
     }
     last_applied_ = next;
     Status s = PersistHardStateUnlocked();
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
   }
   return Status::OK();
 }
 
 Status RaftNode::MaybeAdvanceCommit() {
-  // commit_index_ 前进后，上次 Apply 仍可能失败；处理新条目前须完成该已提交前缀。
+  // commit_index_ 前进后，上次 Apply
+  // 仍可能失败；处理新条目前须完成该已提交前缀。
   if (last_applied_ < commit_index_) {
     Status s = MaybeApply();
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
   }
   // 只能提交当前任期已复制到多数派的条目（Raft Figure 8）。
-  for (LogIndex n = LastLogIndexUnlocked(); n > commit_index_;
-       --n) {
+  for (LogIndex n = LastLogIndexUnlocked(); n > commit_index_; --n) {
     if (TermAt(n) != current_term_) {
       continue;
     }
@@ -633,7 +717,9 @@ Status RaftNode::Propose(const std::string& command, LogIndex* index) {
     if (role_ != Role::kLeader) {
       return Status::InvalidArgument("not leader");
     }
-    if (!storage_error_.ok()) return storage_error_;
+    if (!storage_error_.ok()) {
+      return storage_error_;
+    }
     entries_.push_back(LogEntry{current_term_, command});
     proposed_index = LastLogIndexUnlocked();
     if (index != nullptr) {
@@ -650,7 +736,9 @@ Status RaftNode::Propose(const std::string& command, LogIndex* index) {
     std::lock_guard<std::mutex> lock(mu_);
     if (role_ == Role::kLeader) {
       Status s = MaybeAdvanceCommit();
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       if (commit_index_ < proposed_index) {
         return Status::IOError("proposal was not committed by a majority");
       }
@@ -667,8 +755,12 @@ Status RaftNode::ConfirmLeadership() {
   LogIndex barrier_index = 0;
   {
     std::lock_guard<std::mutex> lock(mu_);
-    if (role_ != Role::kLeader) return Status::InvalidArgument("not leader");
-    if (!storage_error_.ok()) return storage_error_;
+    if (role_ != Role::kLeader) {
+      return Status::InvalidArgument("not leader");
+    }
+    if (!storage_error_.ok()) {
+      return storage_error_;
+    }
     // 多数派心跳不能单独使旧任期条目可提交。
     // 每个领导任期加入一次内部空操作，使选举后的读排在此前已提交条目之后。
     if (TermAt(LastLogIndexUnlocked()) != current_term_) {
@@ -685,7 +777,9 @@ Status RaftNode::ConfirmLeadership() {
   }
   std::set<NodeId> confirmed{config_.id};
   for (NodeId peer : peers) {
-    if (ReplicateTo(peer)) confirmed.insert(peer);
+    if (ReplicateTo(peer)) {
+      confirmed.insert(peer);
+    }
     std::lock_guard<std::mutex> lock(mu_);
     if (role_ != Role::kLeader || current_term_ != term) {
       return Status::IOError("leadership changed");
@@ -702,7 +796,9 @@ Status RaftNode::ConfirmLeadership() {
     return Status::IOError("leadership changed");
   }
   Status s = MaybeAdvanceCommit();
-  if (!s.ok()) return s;
+  if (!s.ok()) {
+    return s;
+  }
   if (commit_index_ < barrier_index) {
     return Status::IOError("read barrier was not committed by a majority");
   }
@@ -737,9 +833,13 @@ void RaftNode::StartElection(uint64_t now_ms) {
   Term my_term = 0;
   {
     std::lock_guard<std::mutex> lock(mu_);
-    if (!IsVoter(config_.id)) return;
+    if (!IsVoter(config_.id)) {
+      return;
+    }
     BecomeCandidate();
-    if (!storage_error_.ok()) return;
+    if (!storage_error_.ok()) {
+      return;
+    }
     ResetElectionDeadline(now_ms);
     my_term = current_term_;
     req.term = current_term_;
@@ -758,7 +858,7 @@ void RaftNode::StartElection(uint64_t now_ms) {
     }
     std::lock_guard<std::mutex> lock(mu_);
     if (resp.term > current_term_) {
-      BecomeFollower(resp.term, /* 领导者 leader= */0);
+      BecomeFollower(resp.term, /* 领导者 leader= */ 0);
       ResetElectionDeadline(now_ms);
       return;
     }
@@ -838,16 +938,21 @@ bool RaftNode::ReplicateTo(NodeId peer) {
 
   if (install_snapshot) {
     rpc::RaftInstallSnapshotResp snapshot_resp;
-    Status s = transport_->SendInstallSnapshot(peer, snapshot_req, &snapshot_resp);
-    if (!s.ok()) return false;
+    Status s =
+        transport_->SendInstallSnapshot(peer, snapshot_req, &snapshot_resp);
+    if (!s.ok()) {
+      return false;
+    }
     {
       std::lock_guard<std::mutex> lock(mu_);
       if (snapshot_resp.term > current_term_) {
-        BecomeFollower(snapshot_resp.term, /* 领导者 leader= */0);
+        BecomeFollower(snapshot_resp.term, /* 领导者 leader= */ 0);
         ResetElectionDeadline(last_now_ms_);
         return false;
       }
-      if (role_ != Role::kLeader || !snapshot_resp.success) return false;
+      if (role_ != Role::kLeader || !snapshot_resp.success) {
+        return false;
+      }
       match_index_[peer] = snapshot_req.last_included_index;
       next_index_[peer] = snapshot_req.last_included_index + 1;
     }
@@ -862,7 +967,7 @@ bool RaftNode::ReplicateTo(NodeId peer) {
 
   std::lock_guard<std::mutex> lock(mu_);
   if (resp.term > current_term_) {
-    BecomeFollower(resp.term, /* 领导者 leader= */0);
+    BecomeFollower(resp.term, /* 领导者 leader= */ 0);
     ResetElectionDeadline(last_now_ms_);
     return false;
   }
@@ -884,7 +989,8 @@ bool RaftNode::ReplicateTo(NodeId peer) {
   return false;
 }
 
-rpc::RaftRequestVoteResp RaftNode::OnRequestVote(const rpc::RaftRequestVoteReq& req) {
+rpc::RaftRequestVoteResp RaftNode::OnRequestVote(
+    const rpc::RaftRequestVoteReq& req) {
   std::lock_guard<std::mutex> lock(mu_);
   rpc::RaftRequestVoteResp resp;
   resp.vote_granted = 0;
@@ -894,24 +1000,25 @@ rpc::RaftRequestVoteResp RaftNode::OnRequestVote(const rpc::RaftRequestVoteReq& 
     return resp;
   }
   if (req.term > current_term_) {
-    BecomeFollower(req.term, /* 领导者 leader= */0);
+    BecomeFollower(req.term, /* 领导者 leader= */ 0);
     if (!storage_error_.ok()) {
       resp.term = current_term_;
       return resp;
     }
   }
 
-  const bool can_vote =
-      IsVoter(config_.id) && IsVoter(req.candidate_id) &&
-      (voted_for_ == 0 || voted_for_ == req.candidate_id) &&
-      IsLogUpToDate(req.last_log_index, req.last_log_term);
+  const bool can_vote = IsVoter(config_.id) && IsVoter(req.candidate_id) &&
+                        (voted_for_ == 0 || voted_for_ == req.candidate_id) &&
+                        IsLogUpToDate(req.last_log_index, req.last_log_term);
   if (can_vote) {
     voted_for_ = req.candidate_id;
     role_ = Role::kFollower;
     leader_id_ = 0;
     resp.vote_granted = 1;
     ResetElectionDeadline(last_now_ms_);
-    if (!PersistHardStateUnlocked().ok()) resp.vote_granted = 0;
+    if (!PersistHardStateUnlocked().ok()) {
+      resp.vote_granted = 0;
+    }
   }
   resp.term = current_term_;
   return resp;
@@ -991,8 +1098,7 @@ rpc::RaftAppendEntriesResp RaftNode::OnAppendEntries(
   }
 
   if (req.leader_commit > commit_index_) {
-    commit_index_ =
-        std::min(req.leader_commit, LastLogIndexUnlocked());
+    commit_index_ = std::min(req.leader_commit, LastLogIndexUnlocked());
   }
   // Apply 可能在日志持久化成功后独立失败；每次心跳重试未应用的已提交后缀。
   if (last_applied_ < commit_index_) {
@@ -1024,7 +1130,9 @@ rpc::RaftInstallSnapshotResp RaftNode::OnInstallSnapshot(
     leader_id_ = req.leader_id;
   }
   resp.term = current_term_;
-  if (!storage_error_.ok()) return resp;
+  if (!storage_error_.ok()) {
+    return resp;
+  }
   ResetElectionDeadline(last_now_ms_);
   if (req.last_included_index <= log_base_index_) {
     resp.success = 1;
@@ -1040,13 +1148,15 @@ rpc::RaftInstallSnapshotResp RaftNode::OnInstallSnapshot(
   std::string state_data;
   Status s = DecodeSnapshotEnvelope(next.data, &snapshot_old, &snapshot_new,
                                     &state_data);
-  if (!s.ok()) return resp;
+  if (!s.ok()) {
+    return resp;
+  }
 
   std::vector<LogEntry> suffix;
   if (req.last_included_index <= LastLogIndexUnlocked() &&
       TermAt(req.last_included_index) == req.last_included_term) {
-    const size_t first = static_cast<size_t>(
-        req.last_included_index - log_base_index_);
+    const size_t first =
+        static_cast<size_t>(req.last_included_index - log_base_index_);
     suffix.assign(entries_.begin() + first, entries_.end());
   }
 
@@ -1054,17 +1164,21 @@ rpc::RaftInstallSnapshotResp RaftNode::OnInstallSnapshot(
   if (storage_ != nullptr) {
     s = storage_->SaveSnapshot(next);
     if (s.ok()) {
-      s = storage_->SaveLog(next.last_included_index,
-                            next.last_included_term, suffix);
+      s = storage_->SaveLog(next.last_included_index, next.last_included_term,
+                            suffix);
     }
     if (!s.ok()) {
-      if (storage_error_.ok()) storage_error_ = s;
+      if (storage_error_.ok()) {
+        storage_error_ = s;
+      }
       return resp;
     }
   }
   if (state_machine_ != nullptr) {
     s = state_machine_->RestoreSnapshot(state_data);
-    if (!s.ok()) return resp;
+    if (!s.ok()) {
+      return resp;
+    }
   }
 
   entries_ = std::move(suffix);
@@ -1076,9 +1190,13 @@ rpc::RaftInstallSnapshotResp RaftNode::OnInstallSnapshot(
   commit_index_ = std::max(commit_index_, log_base_index_);
   last_applied_ = std::max(last_applied_, log_base_index_);
   s = RebuildConfiguration();
-  if (!s.ok()) return resp;
+  if (!s.ok()) {
+    return resp;
+  }
   s = PersistHardStateUnlocked();
-  if (!s.ok()) return resp;
+  if (!s.ok()) {
+    return resp;
+  }
   resp.success = 1;
   return resp;
 }

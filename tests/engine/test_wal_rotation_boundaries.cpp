@@ -33,30 +33,41 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
   if (child == 0) {
     ::close(progress[0]);
     minikv::DB* db = nullptr;
-    if (!minikv::DB::Open(Options(), dir, &db).ok()) ::_exit(20);
+    if (!minikv::DB::Open(Options(), dir, &db).ok()) {
+      ::_exit(20);
+    }
     auto* impl = static_cast<minikv::DBImpl*>(db);
-    if (pause_flush) impl->SetBackgroundPausedForTest(true);
+    if (pause_flush) {
+      impl->SetBackgroundPausedForTest(true);
+    }
     if (!hook.empty()) {
       impl->SetBackgroundHookForTest([hook](const char* reached) {
-        if (hook == reached) ::_exit(91);
+        if (hook == reached) {
+          ::_exit(91);
+        }
       });
     }
     minikv::WriteOptions w;
     w.sync = true;
     for (int i = 0; i < 200; ++i) {
-      if (!db->Put(w, "key-" + std::to_string(i), std::string(256, 'v')).ok())
+      if (!db->Put(w, "key-" + std::to_string(i), std::string(256, 'v')).ok()) {
         ::_exit(21);
+      }
       const int completed = i + 1;
       if (::write(progress[1], &completed, sizeof(completed)) !=
-          sizeof(completed))
+          sizeof(completed)) {
         ::_exit(22);
+      }
       if (pause_flush) {
         minikv::VersionEdit current;
         bool found = false;
         if (!minikv::LoadManifest(minikv::Env::Default(), dir, &current, &found)
-                 .ok())
+                 .ok()) {
           ::_exit(24);
-        if (found && current.prev_log_number != 0) ::_exit(92);
+        }
+        if (found && current.prev_log_number != 0) {
+          ::_exit(92);
+        }
       }
     }
     ::_exit(23);
@@ -65,8 +76,9 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
   int completed = 0;
   int last_completed = 0;
   while (::read(progress[0], &completed, sizeof(completed)) ==
-         sizeof(completed))
+         sizeof(completed)) {
     last_completed = completed;
+  }
   ::close(progress[0]);
   int status = 0;
   CHECK_EQ(::waitpid(child, &status, 0), child);
@@ -94,14 +106,18 @@ void Run(const std::string& name, const std::string& hook, bool pause_flush) {
   } else {
     CHECK(manifest.prev_log_number != 0);
     CHECK(fs::exists(minikv::LogFileName(dir, manifest.prev_log_number)));
-    if (hook == "flush_sst_synced") CHECK(manifest.sst_numbers.empty());
+    if (hook == "flush_sst_synced") {
+      CHECK(manifest.sst_numbers.empty());
+    }
   }
 
   minikv::DB* db = nullptr;
   const auto opened = minikv::DB::Open(Options(), dir, &db);
   minikv::test::Log("  recovered Open: " + opened.ToString());
   CHECK_OK(opened);
-  if (!opened.ok()) return;
+  if (!opened.ok()) {
+    return;
+  }
   for (int i = 0; i < last_completed; ++i) {
     std::string value;
     CHECK_OK_QUIET(db->Get({}, "key-" + std::to_string(i), &value));

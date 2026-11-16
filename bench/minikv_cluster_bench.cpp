@@ -1,14 +1,14 @@
+#include <atomic>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
+
 #include "bench/bench_common.h"
 #include "cluster/shard_cluster.h"
 #include "minikv/db.h"
 #include "minikv/status.h"
-
-#include <cstdlib>
-#include <iostream>
-#include <atomic>
-#include <string>
-#include <thread>
-#include <vector>
 
 namespace {
 
@@ -113,15 +113,21 @@ minikv::bench::RunStats BenchCluster(const std::string& dir, uint32_t shards,
       for (size_t i = 0; i < keys[shard].size(); ++i) {
         const std::string value = minikv::bench::MakeValue(
             static_cast<int>(i), static_cast<size_t>(value_bytes));
-        if (!cluster.Put(keys[shard][i], value).ok()) ++failures;
+        if (!cluster.Put(keys[shard][i], value).ok()) {
+          ++failures;
+        }
       }
       for (const auto& key : keys[shard]) {
         std::string value;
-        if (!cluster.Get(key, &value).ok()) ++failures;
+        if (!cluster.Get(key, &value).ok()) {
+          ++failures;
+        }
       }
     });
   }
-  for (auto& worker : workers) worker.join();
+  for (auto& worker : workers) {
+    worker.join();
+  }
   if (failures.load() != 0) {
     std::cerr << "cluster operations failed: " << failures.load() << "\n";
     std::exit(1);
@@ -176,12 +182,10 @@ int main(int argc, char** argv) {
       "MiniKV cluster bench  ops=%d value_bytes=%d shards=%d replicas=%d "
       "db=%s\n",
       ops, value_bytes, shards, replicas, dbroot.c_str());
-  std::printf(
-      "(put+get 各 ops 次；各路径均使用同步持久化，多分片并行执行)\n");
+  std::printf("(put+get 各 ops 次；各路径均使用同步持久化，多分片并行执行)\n");
 
   {
-    const auto st =
-        BenchLocalEngine(dbroot + "/local", ops, value_bytes);
+    const auto st = BenchLocalEngine(dbroot + "/local", ops, value_bytes);
     minikv::bench::PrintStats(st);
   }
   {
@@ -200,7 +204,8 @@ int main(int argc, char** argv) {
   }
 
   std::printf(
-      "范围: Raft 传输为进程内 MemoryTransport；结果衡量持久化、复制与分片并行开销，"
+      "范围: Raft 传输为进程内 "
+      "MemoryTransport；结果衡量持久化、复制与分片并行开销，"
       "不代表跨机网络性能。\n");
   return 0;
 }

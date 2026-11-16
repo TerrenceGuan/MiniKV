@@ -1,11 +1,11 @@
 #pragma once
 
+#include <memory>
+#include <string>
+
 #include "minikv/options.h"
 #include "minikv/slice.h"
 #include "minikv/status.h"
-
-#include <memory>
-#include <string>
 
 namespace minikv {
 

@@ -60,9 +60,15 @@ class RpcClient {
   Status Call(const std::string& req_payload, std::string* resp_payload);
   Status Call(const std::string& req_payload, std::string* resp_payload,
               RpcDeadline deadline);
-  RpcCallOutcome LastOutcome() const { return last_outcome_; }
-  RpcCallResult LastResult() const { return last_result_; }
-  bool NegotiatedV2() const { return negotiated_v2_; }
+  RpcCallOutcome LastOutcome() const {
+    return last_outcome_;
+  }
+  RpcCallResult LastResult() const {
+    return last_result_;
+  }
+  bool NegotiatedV2() const {
+    return negotiated_v2_;
+  }
 
   // 便捷：Ping/Pong
   Status CallPing(const std::string& nonce, std::string* echoed,

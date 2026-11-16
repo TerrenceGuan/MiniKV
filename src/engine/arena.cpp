@@ -19,7 +19,10 @@ Arena::~Arena() {
 }
 
 char* Arena::AllocateFallback(size_t bytes) {
-  if (bytes > kBlockSize / 4) { // 这里是LevelDB的经验阈值，官方注释原话大意是：对象超过 block 的四分之一就单独分配，避免在 leftover 里浪费太多空间。
+  if (bytes >
+      kBlockSize /
+          4) {  // 这里是LevelDB的经验阈值，官方注释原话大意是：对象超过 block
+                // 的四分之一就单独分配，避免在 leftover 里浪费太多空间。
     char* result = AllocateNewBlock(bytes);
     return result;
   }

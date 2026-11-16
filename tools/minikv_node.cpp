@@ -18,15 +18,18 @@
 
 namespace {
 std::atomic<bool> running{true};
-void StopSignal(int) { running.store(false); }
+void StopSignal(int) {
+  running.store(false);
+}
 
 bool ParseMember(const std::string& text, minikv::raft::NodeId* id,
                  minikv::raft::Endpoint* endpoint) {
   const size_t equal = text.find('=');
   const size_t colon = text.rfind(':');
   if (equal == std::string::npos || colon == std::string::npos ||
-      equal >= colon)
+      equal >= colon) {
     return false;
+  }
   *id = static_cast<uint64_t>(
       std::strtoull(text.substr(0, equal).c_str(), nullptr, 10));
   endpoint->host = text.substr(equal + 1, colon - equal - 1);
@@ -79,8 +82,11 @@ int main(int argc, char** argv) {
   minikv::raft::TcpRaftTransport transport(endpoints, transport_options);
   minikv::raft::RaftConfig config;
   config.id = id;
-  for (const auto& member : endpoints)
-    if (member.first != id) config.peers.push_back(member.first);
+  for (const auto& member : endpoints) {
+    if (member.first != id) {
+      config.peers.push_back(member.first);
+    }
+  }
   minikv::raft::RaftNode node(config, &transport, &storage);
   if (!(s = node.InitStorage()).ok()) {
     std::cerr << s.ToString() << "\n";

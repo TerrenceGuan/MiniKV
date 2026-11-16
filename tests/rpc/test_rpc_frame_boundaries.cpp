@@ -55,7 +55,9 @@ int main() {
     RpcHeader header;
     std::string body;
     Status s = DecodePayload(req, &header, &body);
-    if (!s.ok()) return s;
+    if (!s.ok()) {
+      return s;
+    }
     header.type = MsgType::kPong;
     return EncodePayload(header, body, resp);
   });
@@ -73,7 +75,9 @@ int main() {
   // TCP 写入边界不是帧边界；一次写入可以包含两帧。
   {
     int fd = Connect(server.BoundPort());
-    for (size_t i = 0; i < frame.size(); ++i) SendAll(fd, frame.substr(i, 1));
+    for (size_t i = 0; i < frame.size(); ++i) {
+      SendAll(fd, frame.substr(i, 1));
+    }
     std::string response;
     CHECK_OK(ReadFrame(fd, &response));
     RpcHeader decoded;

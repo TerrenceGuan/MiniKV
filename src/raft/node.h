@@ -1,11 +1,5 @@
 #pragma once
 
-#include "minikv/status.h"
-#include "raft/storage.h"
-#include "raft/transport.h"
-#include "raft/types.h"
-#include "rpc/message.h"
-
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -13,6 +7,12 @@
 #include <set>
 #include <string>
 #include <vector>
+
+#include "minikv/status.h"
+#include "raft/storage.h"
+#include "raft/transport.h"
+#include "raft/types.h"
+#include "rpc/message.h"
 
 namespace minikv {
 namespace raft {
@@ -31,7 +31,8 @@ using ApplyCallback =
 class StateMachine {
  public:
   virtual ~StateMachine() = default;
-  // Apply 必须幂等：已提交条目的应用下标持久化前若崩溃，重启后可能再次交付该条目。
+  // Apply
+  // 必须幂等：已提交条目的应用下标持久化前若崩溃，重启后可能再次交付该条目。
   virtual Status Apply(LogIndex index, Term term,
                        const std::string& command) = 0;
   virtual Status CreateSnapshot(std::string* data) {
@@ -53,7 +54,9 @@ class RaftNode {
 
   Status InitStorage();  // Load；无 storage 则 OK
 
-  NodeId id() const { return config_.id; }
+  NodeId id() const {
+    return config_.id;
+  }
   Role role() const;
   Term current_term() const;
   NodeId leader_id() const;
@@ -76,7 +79,8 @@ class RaftNode {
   void Tick(uint64_t now_ms);
 
   rpc::RaftRequestVoteResp OnRequestVote(const rpc::RaftRequestVoteReq& req);
-  rpc::RaftAppendEntriesResp OnAppendEntries(const rpc::RaftAppendEntriesReq& req);
+  rpc::RaftAppendEntriesResp OnAppendEntries(
+      const rpc::RaftAppendEntriesReq& req);
   rpc::RaftInstallSnapshotResp OnInstallSnapshot(
       const rpc::RaftInstallSnapshotReq& req);
 

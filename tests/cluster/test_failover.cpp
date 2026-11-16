@@ -1,8 +1,8 @@
+#include <string>
+
 #include "cluster/shard_cluster.h"
 #include "raft/types.h"
 #include "tests/testharness.h"
-
-#include <string>
 
 namespace {
 
@@ -55,7 +55,8 @@ int main() {
     minikv::test::Log("  isolated replica0; no leader");
 
     // 存活副本中让 replica1 优先当选。
-    cluster.ElectAmongLive(0, /* 优先副本 prefer_replica= */1, /* 选举时间 elect_at_ms= */300);
+    cluster.ElectAmongLive(0, /* 优先副本 prefer_replica= */ 1,
+                           /* 选举时间 elect_at_ms= */ 300);
     CHECK(cluster.LeaderOf(0) != nullptr);
     const minikv::raft::NodeId new_leader = cluster.LeaderOf(0)->id();
     CHECK(new_leader != old_leader);
@@ -152,7 +153,8 @@ int main() {
     CHECK_OK(cluster.Put(k + ":b", "p2"));
     cluster.TickLive(200);
 
-    // 分区期间落后副本本地 DB 不应已有最新值（Leader 读模型下 Get 仍走 Leader）。
+    // 分区期间落后副本本地 DB 不应已有最新值（Leader 读模型下 Get 仍走
+    // Leader）。
     std::string v;
     CHECK_OK(cluster.Get(k, &v));
     CHECK_EQ(v, std::string("p1"));
@@ -176,7 +178,8 @@ int main() {
   }
 
   minikv::test::LogStep(
-      "complex: multi-shard — kill one shard Leader does not block other shard");
+      "complex: multi-shard — kill one shard Leader does not block other "
+      "shard");
   {
     const std::string root = minikv::test::MakeTestDir("failover_multishard");
     minikv::cluster::ShardClusterOptions opt;

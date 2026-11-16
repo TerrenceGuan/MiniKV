@@ -37,8 +37,9 @@ bool ReplyPong(int fd) {
   RpcHeader header;
   if (!ReadFrame(fd, &request).ok() ||
       !DecodePayload(request, &header, &body).ok() ||
-      header.type != MsgType::kPing)
+      header.type != MsgType::kPing) {
     return false;
+  }
   header.type = MsgType::kPong;
   return EncodePayload(header, body, &response).ok() &&
          WriteFrame(fd, response).ok();
@@ -58,7 +59,9 @@ int main() {
       RpcHeader header;
       std::string body;
       Status s = DecodePayload(request, &header, &body);
-      if (!s.ok()) return s;
+      if (!s.ok()) {
+        return s;
+      }
       header.type = MsgType::kPong;
       return EncodePayload(header, body, response);
     }));
@@ -90,8 +93,12 @@ int main() {
       for (int i = 0; i < 2; ++i) {
         int fd = ::accept(listener, nullptr, nullptr);
         ++accepted;
-        if (fd < 0 || !ReplyPong(fd)) old_ok = false;
-        if (fd >= 0) ::close(fd);
+        if (fd < 0 || !ReplyPong(fd)) {
+          old_ok = false;
+        }
+        if (fd >= 0) {
+          ::close(fd);
+        }
       }
     });
     RpcClientOptions options;
@@ -124,7 +131,9 @@ int main() {
       int fd = ::accept(listener, nullptr, nullptr);
       ++accepted;
       ::close(listener);
-      if (fd >= 0) ::close(fd);
+      if (fd >= 0) {
+        ::close(fd);
+      }
     });
     RpcClientOptions options;
     options.enable_v2 = true;
@@ -171,7 +180,9 @@ int main() {
           }
         }
       }
-      if (fd >= 0) ::close(fd);
+      if (fd >= 0) {
+        ::close(fd);
+      }
     });
     RpcClientOptions options;
     options.enable_v2 = true;

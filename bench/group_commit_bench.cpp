@@ -25,13 +25,17 @@ bool IsWalFd(int fd) {
   std::snprintf(name, sizeof(name), "/proc/self/fd/%d", fd);
   char path[4096];
   const ssize_t n = ::readlink(name, path, sizeof(path) - 1);
-  if (n < 4) return false;
+  if (n < 4) {
+    return false;
+  }
   path[n] = '\0';
   return std::string(path).compare(static_cast<size_t>(n) - 4, 4, ".log") == 0;
 }
 
 double Percentile(const std::vector<double>& sorted, double p) {
-  if (sorted.empty()) return 0;
+  if (sorted.empty()) {
+    return 0;
+  }
   const size_t index =
       static_cast<size_t>(std::ceil(p * static_cast<double>(sorted.size()))) -
       1;
@@ -41,7 +45,9 @@ double Percentile(const std::vector<double>& sorted, double p) {
 
 extern "C" int __real_fsync(int fd);
 extern "C" int __wrap_fsync(int fd) {
-  if (IsWalFd(fd)) ++wal_fsyncs;
+  if (IsWalFd(fd)) {
+    ++wal_fsyncs;
+  }
   return __real_fsync(fd);
 }
 
@@ -96,7 +102,9 @@ int main(int argc, char** argv) {
       auto& local = samples[static_cast<size_t>(t)];
       local.reserve(static_cast<size_t>(ops));
       ++ready;
-      while (!go.load()) std::this_thread::yield();
+      while (!go.load()) {
+        std::this_thread::yield();
+      }
       for (int i = 0; i < ops; ++i) {
         const std::string key =
             "key-" + std::to_string(t) + "-" + std::to_string(i);
@@ -112,11 +120,15 @@ int main(int argc, char** argv) {
       }
     });
   }
-  while (ready.load() != threads) std::this_thread::yield();
+  while (ready.load() != threads) {
+    std::this_thread::yield();
+  }
   const std::clock_t cpu_begin = std::clock();
   const auto begin = std::chrono::steady_clock::now();
   go = true;
-  for (auto& worker : workers) worker.join();
+  for (auto& worker : workers) {
+    worker.join();
+  }
   const auto end = std::chrono::steady_clock::now();
   const std::clock_t cpu_end = std::clock();
   const uint64_t fsyncs = wal_fsyncs.load();
@@ -132,8 +144,9 @@ int main(int argc, char** argv) {
   }
 
   std::vector<double> latencies;
-  for (auto& local : samples)
+  for (auto& local : samples) {
     latencies.insert(latencies.end(), local.begin(), local.end());
+  }
   std::sort(latencies.begin(), latencies.end());
   const double elapsed_ms =
       std::chrono::duration<double, std::milli>(end - begin).count();
