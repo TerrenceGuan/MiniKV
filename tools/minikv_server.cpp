@@ -17,7 +17,7 @@ void StopSignal(int) { running.store(false); }
 int main(int argc, char** argv) {
   if (argc < 3) {
     std::cerr << "用法: " << argv[0]
-              << " <data-dir> <port> [shards] [replicas] [--stats]\n";
+              << " <data-dir> <port> [shards] [replicas] [--stats] [--handler-threads=N]\n";
     return 1;
   }
   minikv::cluster::ShardClusterOptions options;
@@ -36,6 +36,17 @@ int main(int argc, char** argv) {
   cluster.ElectReplica0Leaders(100);
   minikv::cluster::KvRpcService service(&cluster);
   minikv::rpc::RpcServer server;
+  if (argc > 6) {
+    const std::string option = argv[6];
+    const std::string prefix = "--handler-threads=";
+    if (option.rfind(prefix, 0) != 0) {
+      std::cerr << "invalid handler thread option\n";
+      return 1;
+    }
+    const size_t count = std::strtoull(option.c_str() + prefix.size(), nullptr, 10);
+    s = server.SetHandlerPool(count, 128);
+    if (!s.ok()) { std::cerr << s.ToString() << "\n"; return 1; }
+  }
   s = server.SetContextHandler([&](const std::string& req, std::string* resp,
                                     const minikv::rpc::RpcRequestContext& context) {
     return service.Handle(req, resp, &context);
