@@ -1,9 +1,12 @@
 #include <string>
 #include <vector>
 
+#include "engine/coding.h"
 #include "env.h"
+#include "minikv/db.h"
 #include "raft/memory_transport.h"
 #include "raft/node.h"
+#include "raft/state_machine.h"
 #include "raft/storage.h"
 #include "tests/testharness.h"
 
@@ -124,6 +127,30 @@ int main() {
     CHECK_EQ(n3.LastLogIndex(), static_cast<uint64_t>(3));
     CHECK_EQ(n3.commit_index(), static_cast<uint64_t>(3));
     CHECK_EQ(s3.value, std::string("abc"));
+  }
+
+  minikv::test::LogStep("malformed KV snapshot does not partially apply");
+  {
+    minikv::DB* db = nullptr;
+    CHECK_OK(minikv::DB::Open(minikv::Options(), root + "/kv_snapshot", &db));
+    CHECK_OK(db->Delete(minikv::WriteOptions(), "partial"));
+    minikv::raft::KvStateMachine state(db);
+    std::string malformed;
+    minikv::PutFixed32(&malformed, 0x4b565331);
+    minikv::PutFixed32(&malformed, 1);
+    malformed.push_back(0);
+    minikv::PutLengthPrefixedSlice(&malformed, "partial");
+    minikv::PutLengthPrefixedSlice(&malformed, "value");
+    malformed.push_back('x');
+    CHECK(state.RestoreSnapshot(malformed).IsCorruption());
+    std::string value;
+    CHECK(db->Get(minikv::ReadOptions(), "partial", &value).IsNotFound());
+    malformed.pop_back();
+    CHECK_OK(state.RestoreSnapshot(malformed));
+    CHECK_OK(db->Get(minikv::ReadOptions(), "partial", &value));
+    CHECK_EQ(value, std::string("value"));
+    CHECK_OK(db->Close());
+    delete db;
   }
 
   return minikv::test::Report("test_raft_snapshot");

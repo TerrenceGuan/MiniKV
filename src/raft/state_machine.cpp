@@ -4,6 +4,8 @@
 #include "minikv/options.h"
 #include "minikv/slice.h"
 
+#include <utility>
+
 namespace minikv {
 namespace raft {
 
@@ -111,24 +113,36 @@ Status KvStateMachine::RestoreSnapshot(const std::string& data) {
   if (count > input.size() / 3) {
     return Status::Corruption("impossible KV snapshot entry count");
   }
+  Slice validation = input;
+  for (uint32_t i = 0; i < count; ++i) {
+    if (validation.empty()) {
+      return Status::Corruption("truncated KV snapshot");
+    }
+    if (validation[0] != 0 && validation[0] != 1) {
+      return Status::Corruption("bad KV snapshot value kind");
+    }
+    validation.remove_prefix(1);
+    Slice key;
+    Slice value;
+    if (!GetLengthPrefixedSlice(&validation, &key) ||
+        !GetLengthPrefixedSlice(&validation, &value)) {
+      return Status::Corruption("truncated KV snapshot entry");
+    }
+  }
+  if (!validation.empty()) {
+    return Status::Corruption("trailing KV snapshot bytes");
+  }
+
   std::map<std::string, ValueState> restored;
   WriteOptions w;
   w.sync = true;
   for (uint32_t i = 0; i < count; ++i) {
-    if (input.empty()) {
-      return Status::Corruption("truncated KV snapshot");
-    }
-    if (input[0] != 0 && input[0] != 1) {
-      return Status::Corruption("bad KV snapshot value kind");
-    }
     const bool deleted = input[0] == 1;
     input.remove_prefix(1);
     Slice key;
     Slice value;
-    if (!GetLengthPrefixedSlice(&input, &key) ||
-        !GetLengthPrefixedSlice(&input, &value)) {
-      return Status::Corruption("truncated KV snapshot entry");
-    }
+    GetLengthPrefixedSlice(&input, &key);
+    GetLengthPrefixedSlice(&input, &value);
     std::string key_string(key.data(), key.size());
     std::string value_string(value.data(), value.size());
     Status s = deleted ? db_->Delete(w, key_string)
@@ -137,9 +151,6 @@ Status KvStateMachine::RestoreSnapshot(const std::string& data) {
       return s;
     }
     restored[key_string] = ValueState{deleted, std::move(value_string)};
-  }
-  if (!input.empty()) {
-    return Status::Corruption("trailing KV snapshot bytes");
   }
   state_ = std::move(restored);
   return Status::OK();
