@@ -1,6 +1,5 @@
 #pragma once
 
-#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -47,6 +46,9 @@ class DBImpl : public DB {
     uint64_t deadline_seals = 0;
   };
   GroupStats GroupStatsForTest() const;
+  void SetGetRegisteredHookForTest(std::function<void()> hook);
+  size_t ActiveGetsForTest() const;
+  bool GetAdmissionClosedForTest() const;
 
  private:
   Status Recover();
@@ -72,6 +74,16 @@ class DBImpl : public DB {
                                    uint64_t prev_log_number,
                                    ManifestSaveOutcome* outcome = nullptr);
   Status GetFromTables(const Slice& user_key, std::string* value);
+  class GetRegistration {
+   public:
+    explicit GetRegistration(DBImpl* db) : db_(db) {}
+    GetRegistration(const GetRegistration&) = delete;
+    GetRegistration& operator=(const GetRegistration&) = delete;
+    ~GetRegistration();
+
+   private:
+    DBImpl* db_;
+  };
 
   const Options options_;
   const std::string dbname_;
@@ -88,8 +100,9 @@ class DBImpl : public DB {
   bool leader_active_ = false;
   bool group_executing_ = false;
   bool closing_ = false;
-  std::atomic<bool> closing_fast_{false};
   size_t active_writers_ = 0;
+  size_t active_gets_ = 0;  // Protected by writers_mutex_.
+  std::function<void()> get_registered_hook_for_test_;
   GroupStats group_stats_;
   Status coordinator_error_;
   std::mutex close_call_mutex_;

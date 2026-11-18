@@ -63,6 +63,16 @@ if(MINIKV_BUILD_TOOLS)
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
+  add_executable(minikv_arena_compare_bench bench/arena_compare_bench.cpp)
+  target_link_libraries(minikv_arena_compare_bench PRIVATE minikv)
+  target_include_directories(minikv_arena_compare_bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+  add_executable(minikv_mixed_rw_bench bench/mixed_rw_bench.cpp)
+  target_link_libraries(minikv_mixed_rw_bench PRIVATE minikv)
+  target_include_directories(minikv_mixed_rw_bench PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
   add_executable(minikv_wal_dump tools/minikv_wal_dump.cpp)
   target_link_libraries(minikv_wal_dump PRIVATE minikv)
   target_include_directories(minikv_wal_dump PRIVATE
@@ -165,6 +175,9 @@ if(MINIKV_BUILD_TESTS)
   minikv_add_test(test_engine_e2e tests/engine/test_engine_e2e.cpp)
   minikv_add_test(test_wal_dump tests/engine/test_wal_dump.cpp)
   minikv_add_test(test_concurrent tests/engine/test_concurrent.cpp)
+  minikv_add_test(test_get_close_lifecycle
+    tests/engine/test_get_close_lifecycle.cpp)
+  set_tests_properties(test_get_close_lifecycle PROPERTIES TIMEOUT 30)
   minikv_add_test(test_crash_recovery tests/engine/test_crash_recovery.cpp)
   minikv_add_test(test_rpc tests/rpc/test_rpc.cpp)
   minikv_add_test(test_rpc_frame_boundaries tests/rpc/test_rpc_frame_boundaries.cpp)

@@ -403,6 +403,9 @@ Status DBImpl::FlushImmTable(std::unique_lock<std::mutex>& lock) {
   // 前再上锁。 imm_ 已不可变，可在不持 DB 锁时遍历并做较慢的 SST 文件 I/O。
   // 前台仍可读它、写新的 mem_；但不能替换 imm_，所以 mem_ 再满时写入方会等待。
   lock.unlock();
+  if (hook) {
+    hook("flush_scan_unlocked");
+  }
 
   Status s = Status::OK();
   bool has_entries = false;
@@ -904,15 +907,23 @@ Status DBImpl::GetFromTables(const Slice& user_key, std::string* value) {
 
 Status DBImpl::Get(const ReadOptions& /* 读取选项 options */, const Slice& key,
                    std::string* value) {
-  if (closing_fast_.load(std::memory_order_acquire)) {
-    return Status::IOError("db is closing");
+  std::function<void()> registered_hook;
+  {
+    std::lock_guard<std::mutex> admission(writers_mutex_);
+    if (closing_) {
+      return Status::IOError("db is closing");
+    }
+    registered_hook = get_registered_hook_for_test_;
+    ++active_gets_;
   }
+  GetRegistration registration(this);
+  if (registered_hook) {
+    registered_hook();
+  }
+
   // GetFromTables 可能随机读
   // SST；当前锁覆盖整个读路径，所以磁盘读期间写请求也会等待。
   std::lock_guard<std::mutex> lock(mutex_);
-  if (closing_fast_.load(std::memory_order_acquire)) {
-    return Status::IOError("db is closing");
-  }
   if (closed_) {
     return Status::IOError("db is closed");
   }
@@ -994,6 +1005,28 @@ DBImpl::GroupStats DBImpl::GroupStatsForTest() const {
   return group_stats_;
 }
 
+DBImpl::GetRegistration::~GetRegistration() {
+  std::lock_guard<std::mutex> admission(db_->writers_mutex_);
+  assert(db_->active_gets_ > 0);
+  --db_->active_gets_;
+  db_->writers_cv_.notify_all();
+}
+
+void DBImpl::SetGetRegisteredHookForTest(std::function<void()> hook) {
+  std::lock_guard<std::mutex> admission(writers_mutex_);
+  get_registered_hook_for_test_ = std::move(hook);
+}
+
+size_t DBImpl::ActiveGetsForTest() const {
+  std::lock_guard<std::mutex> admission(writers_mutex_);
+  return active_gets_;
+}
+
+bool DBImpl::GetAdmissionClosedForTest() const {
+  std::lock_guard<std::mutex> admission(writers_mutex_);
+  return closing_;
+}
+
 void DBImpl::SetApplyFailureForTest(size_t after_writers) {
   std::lock_guard<std::mutex> lock(mutex_);
   apply_failure_after_for_test_ = after_writers;
@@ -1006,7 +1039,6 @@ Status DBImpl::Close() {
   {
     std::unique_lock<std::mutex> queue_lock(writers_mutex_);
     closing_ = true;
-    closing_fast_.store(true, std::memory_order_release);
     while (!waiting_writers_.empty()) {
       PendingWriter* pending = waiting_writers_.front();
       waiting_writers_.pop_front();
@@ -1027,7 +1059,9 @@ Status DBImpl::Close() {
   }
   {
     std::unique_lock<std::mutex> queue_lock(writers_mutex_);
-    writers_cv_.wait(queue_lock, [this] { return active_writers_ == 0; });
+    writers_cv_.wait(queue_lock, [this] {
+      return active_writers_ == 0 && active_gets_ == 0;
+    });
   }
   {
     std::unique_lock<std::mutex> lock(mutex_);
